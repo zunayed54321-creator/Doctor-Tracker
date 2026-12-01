@@ -1,0 +1,76 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@layer base {
+  :root {
+    --background: 220 14% 96%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 222 77% 49%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 95%;
+    --secondary-foreground: 215 25% 27%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 220 14% 94%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 222 77% 49%;
+    --radius: 1rem;
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  body {
+    background-color: #f4f5f7;
+    color: #0f172a;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle topographic wave SVG backdrop for dark hero summary surfaces */
+.bg-topographic-dark {
+  background-color: #1e2022;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='240' viewBox='0 0 420 240' fill='none'%3E%3Cpath d='M-40 160C40 110 110 210 200 150C290 90 360 190 460 120' stroke='rgba(255,255,255,0.06)' stroke-width='1.2'/%3E%3Cpath d='M-40 135C45 85 115 185 205 125C295 65 365 165 460 95' stroke='rgba(255,255,255,0.05)' stroke-width='1.2'/%3E%3Cpath d='M-40 110C50 60 120 160 210 100C300 40 370 140 460 70' stroke='rgba(255,255,255,0.04)' stroke-width='1.2'/%3E%3Cpath d='M-40 185C35 135 105 235 195 175C285 115 355 215 460 145' stroke='rgba(255,255,255,0.05)' stroke-width='1.2'/%3E%3Cpath d='M-40 85C55 35 125 135 215 75C305 15 375 115 460 45' stroke='rgba(255,255,255,0.03)' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: center;
+}
+
+/* Clean custom scrollbar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
