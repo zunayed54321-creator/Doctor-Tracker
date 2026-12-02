@@ -296,7 +296,7 @@ Some features that may be added in future versions:
 
 ## Developer
 
-**Zunayed Bin Zulfiker**  
+**Zunayed Sheikh**  
 Frontend Developer | AI-Assisted Developer
 
 GitHub: https://github.com/zunayed54321-creator
