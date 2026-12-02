@@ -5,6 +5,7 @@ import { connectDatabase, disconnectDatabase } from '../config/db';
 import { sanitizeErrorMessage } from '../middleware/error.middleware';
 import { Admin } from '../models/admin.model';
 import { BCRYPT_SALT_ROUNDS } from '../services/auth.service';
+import type { UserRole } from '../types';
 
 export const TARGET_ADMIN_EMAIL = 'zunayed54321@gmail.com';
 export const MIN_ADMIN_PASSWORD_LENGTH = 12;
@@ -27,7 +28,7 @@ export interface ResetAdminPasswordResult {
   adminId: string;
   email: string;
   name: string;
-  role: 'admin';
+  role: UserRole;
   passwordChangedAt: Date;
 }
 
