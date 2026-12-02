@@ -84,7 +84,7 @@ It also includes an administrative dashboard to help monitor important informati
 |---|---|
 | Frontend | Next.js, React, TypeScript, Tailwind CSS |
 | Backend | Node.js, Express.js |
-| Database | MongoDB, Mongoose |
+| Database | MongoDB |
 | Data Fetching | TanStack Query |
 | Authentication | JWT |
 | API | REST API |
