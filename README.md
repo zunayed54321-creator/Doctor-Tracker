@@ -39,6 +39,9 @@ It also includes an administrative dashboard to help monitor important informati
 - View patient distribution and doctor workloads.
 - Track recent activities.
 
+- <img width="1555" height="746" alt="image" src="https://github.com/user-attachments/assets/80e256fb-663a-421b-8ab9-3a2dbea8af9f" />
+
+
 ### 2. Doctor Management
 - Add new doctors.
 - Update doctor profiles.
@@ -50,6 +53,9 @@ It also includes an administrative dashboard to help monitor important informati
 - View and update patient records.
 - Search and manage patient information.
 - Browse patient records with pagination.
+
+- <img width="1027" height="722" alt="image" src="https://github.com/user-attachments/assets/0dcca332-6b52-4b64-a5a1-3a441c884cfd" />
+
 
 ### 4. Patient Assignment
 - Assign patients to doctors.
