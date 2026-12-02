@@ -31,3 +31,21 @@ export const setupAdminSchema = z.object({
       .max(128, 'Password must be at most 128 characters'),
   }),
 });
+
+export const updatePasswordSchema = z.object({
+  body: z
+    .object({
+      currentPassword: z
+        .string({ error: 'Current password is required' })
+        .min(1, 'Current password is required')
+        .max(128, 'Password is too long'),
+      newPassword: z
+        .string({ error: 'New password is required' })
+        .min(8, 'New password must be at least 8 characters')
+        .max(128, 'New password must be at most 128 characters'),
+    })
+    .refine((data) => data.currentPassword !== data.newPassword, {
+      message: 'New password must be different from your current password',
+      path: ['newPassword'],
+    }),
+});

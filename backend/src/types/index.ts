@@ -1,10 +1,20 @@
 import { Request } from 'express';
 
+export type StaffRole =
+  | 'Hospital Manager'
+  | 'Medical Coordinator'
+  | 'Registration Officer';
+
+export type UserRole = 'admin' | StaffRole;
+
+export type StaffStatus = 'Active' | 'Suspended';
+
 export interface AuthenticatedAdmin {
   id: string;
   name: string;
   email: string;
-  role: 'admin';
+  role: UserRole;
+  status?: StaffStatus;
 }
 
 export interface AuthenticatedRequest extends Request {

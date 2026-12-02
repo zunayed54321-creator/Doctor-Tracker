@@ -69,6 +69,7 @@ function toAdminDto(admin: IAdmin): AuthenticatedAdmin {
     name: admin.name,
     email: admin.email,
     role: admin.role,
+    status: admin.status ?? 'Active',
   };
 }
 
@@ -172,6 +173,12 @@ export async function loginAdmin(input: {
     throw ApiError.unauthorized('Invalid email or password');
   }
 
+  if (admin.status === 'Suspended') {
+    throw ApiError.forbidden(
+      'Your account access has been suspended. Please contact a Hospital Manager.'
+    );
+  }
+
   const isPasswordValid = await bcrypt.compare(input.password, admin.passwordHash);
   if (!isPasswordValid) {
     throw ApiError.unauthorized('Invalid email or password');
@@ -206,4 +213,32 @@ export async function getAdminProfile(adminId: string): Promise<AuthenticatedAdm
     throw ApiError.notFound('Admin account not found');
   }
   return toAdminDto(admin);
+}
+
+export async function updateOwnPassword(
+  adminId: string,
+  input: { currentPassword: string; newPassword: string }
+): Promise<{ token: string; user: AuthenticatedAdmin }> {
+  const admin = await Admin.findById(adminId).select('+passwordHash');
+  if (!admin) {
+    throw ApiError.notFound('Account not found');
+  }
+
+  const isCurrentValid = await bcrypt.compare(
+    input.currentPassword,
+    admin.passwordHash
+  );
+  if (!isCurrentValid) {
+    throw ApiError.unauthorized('Current password is incorrect');
+  }
+
+  admin.passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_SALT_ROUNDS);
+  admin.passwordChangedAt = new Date();
+  await admin.save();
+
+  const token = signAccessToken(admin);
+  return {
+    token,
+    user: toAdminDto(admin),
+  };
 }

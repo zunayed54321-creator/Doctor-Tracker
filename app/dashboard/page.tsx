@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  ArrowRight,
   Baby,
   Bone,
   Brain,
@@ -15,14 +16,13 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DashboardCharts } from '@/components/dashboard/dashboard-charts';
+import { RecoveryStabilityCard } from '@/components/dashboard/recovery-stability-card';
 import { ImageWithFallback } from '@/components/shared/image-with-fallback';
 import { ErrorState } from '@/components/shared/state-views';
 import { RecentActivityPanel } from '@/components/dashboard/recent-activity-panel';
 import { useDashboardStats, useRecentActivity } from '@/hooks/use-dashboard';
-import type { PatientConditionStatus } from '@/types';
 
 const SPECIALIZATION_FILTERS = [
   { label: 'All', icon: Activity },
@@ -32,22 +32,6 @@ const SPECIALIZATION_FILTERS = [
   { label: 'Orthopedics', icon: Bone },
   { label: 'Dermatology', icon: Sparkles },
 ] as const;
-
-function statusBadgeVariant(status: PatientConditionStatus) {
-  switch (status) {
-    case 'Critical':
-      return 'red';
-    case 'Under Observation':
-      return 'amber';
-    case 'Recovering':
-      return 'blue';
-    case 'Stable':
-    case 'Discharged':
-      return 'emerald';
-    default:
-      return 'secondary';
-  }
-}
 
 export default function DashboardPage() {
   const [specialization, setSpecialization] = React.useState('All');
@@ -74,7 +58,9 @@ export default function DashboardPage() {
   });
 
   const recentDoctors = recentActivity?.recentDoctors ?? [];
-  const recentPatients = recentActivity?.recentPatients ?? [];
+  const visibleDoctors = recentDoctors.slice(0, 5);
+  const hasMoreDoctors =
+    recentDoctors.length > 5 || (data?.totalDoctors ?? 0) > 5;
   const recentTimeline = recentActivity?.timeline ?? [];
 
   return (
@@ -213,14 +199,14 @@ export default function DashboardPage() {
               isLoading={isLoading}
             />
 
-            {/* Recent Doctors & Recent Patients Split */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              {/* Recent Doctors */}
-              <Card>
-                <CardContent className="divide-y divide-[#E5E7EB]">
+            {/* Doctor List & Recovery Overview (Equal 2-Column Split) */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-stretch">
+              {/* Doctor List (Max 5 rows, headerless) */}
+              <Card className="flex h-full flex-col justify-between overflow-hidden">
+                <CardContent className="divide-y divide-[#E5E7EB] flex-1">
                   {recentLoading ? (
                     <div className="space-y-3 py-2">
-                      {Array.from({ length: 4 }).map((_, i) => (
+                      {Array.from({ length: 5 }).map((_, i) => (
                         <Skeleton key={i} className="h-12 w-full rounded-xl" />
                       ))}
                     </div>
@@ -237,12 +223,12 @@ export default function DashboardPage() {
                         Retry
                       </button>
                     </div>
-                  ) : recentDoctors.length === 0 ? (
+                  ) : visibleDoctors.length === 0 ? (
                     <p className="py-8 text-center text-sm text-[#64748B]">
                       No doctors match the current specialization filter.
                     </p>
                   ) : (
-                    recentDoctors.map((doc) => (
+                    visibleDoctors.map((doc) => (
                       <Link
                         key={doc.id}
                         href={`/doctors/${doc.id}`}
@@ -276,62 +262,28 @@ export default function DashboardPage() {
                     ))
                   )}
                 </CardContent>
+
+                {!recentLoading && !recentError && hasMoreDoctors && (
+                  <div className="border-t border-[#E5E7EB] px-6 py-3.5">
+                    <Link
+                      href="/doctors"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F4F5F7] px-4 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#111315] hover:text-white"
+                    >
+                      <span>View all</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                )}
               </Card>
 
-              {/* Recent Patients */}
-              <Card>
-                <CardContent className="divide-y divide-[#E5E7EB]">
-                  {recentLoading ? (
-                    <div className="space-y-3 py-2">
-                      {Array.from({ length: 4 }).map((_, i) => (
-                        <Skeleton key={i} className="h-12 w-full rounded-xl" />
-                      ))}
-                    </div>
-                  ) : recentError ? (
-                    <div className="py-6 text-center">
-                      <p className="text-xs font-medium text-red-600">
-                        Failed to load recent patients.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => refetchRecent()}
-                        className="mt-2 text-xs font-semibold text-[#1D56DB] hover:underline cursor-pointer"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  ) : recentPatients.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-[#64748B]">
-                      No patients match the selected date or specialty filter.
-                    </p>
-                  ) : (
-                    recentPatients.map((patient) => (
-                      <div
-                        key={patient.id}
-                        className="flex items-center justify-between gap-3 py-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-[#0F172A]">
-                            {patient.name}
-                          </p>
-                          <p className="truncate text-xs text-[#64748B]">
-                            {patient.condition} ·{' '}
-                            {patient.assignedDoctorName || 'Unassigned'}
-                          </p>
-                        </div>
-                        <div className="flex flex-col items-end gap-1 shrink-0">
-                          <Badge variant={statusBadgeVariant(patient.status)}>
-                            {patient.status}
-                          </Badge>
-                          <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                            {patient.visitDate || '—'}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </CardContent>
-              </Card>
+              {/* Enlarged Recovery & Stability Card */}
+              <RecoveryStabilityCard
+                recoveryRate={data?.recoveryRate ?? 0}
+                totalDoctors={data?.totalDoctors ?? 0}
+                totalPatients={data?.totalPatients ?? 0}
+                criticalCases={data?.criticalCases ?? 0}
+                isLoading={isLoading}
+              />
             </div>
           </div>
 
@@ -347,10 +299,6 @@ export default function DashboardPage() {
                   : undefined
               }
               onRetry={() => void refetchRecent()}
-              recoveryRate={data?.recoveryRate ?? 0}
-              totalPatients={data?.totalPatients ?? 0}
-              totalDoctors={data?.totalDoctors ?? 0}
-              criticalCases={data?.criticalCases ?? 0}
             />
           </div>
         </div>

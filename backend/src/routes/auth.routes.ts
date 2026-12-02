@@ -7,7 +7,11 @@ import { validate } from '../middleware/validate.middleware';
 import { Admin } from '../models/admin.model';
 import { ApiError } from '../utils/apiError';
 import { asyncHandler } from '../utils/asyncHandler';
-import { loginSchema, setupAdminSchema } from '../validators/auth.validator';
+import {
+  loginSchema,
+  setupAdminSchema,
+  updatePasswordSchema,
+} from '../validators/auth.validator';
 
 const router = Router();
 
@@ -38,5 +42,11 @@ router.post(
 router.post('/login', authRateLimiter, validate(loginSchema), authController.login);
 router.post('/logout', authenticate, authController.logout);
 router.get('/me', authenticate, authController.me);
+router.put(
+  '/password',
+  authenticate,
+  validate(updatePasswordSchema),
+  authController.updatePassword
+);
 
 export default router;

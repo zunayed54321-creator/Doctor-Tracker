@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import * as doctorController from '../controllers/doctor.controller';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, requireRole } from '../middleware/auth.middleware';
 import { validate } from '../middleware/validate.middleware';
 import {
   createDoctorSchema,
@@ -15,8 +15,23 @@ router.use(authenticate);
 
 router.get('/', validate(doctorQuerySchema), doctorController.getDoctors);
 router.get('/:id', validate(doctorIdParamSchema), doctorController.getDoctorById);
-router.post('/', validate(createDoctorSchema), doctorController.createDoctor);
-router.put('/:id', validate(updateDoctorSchema), doctorController.updateDoctor);
-router.delete('/:id', validate(doctorIdParamSchema), doctorController.deleteDoctor);
+router.post(
+  '/',
+  requireRole('admin', 'Hospital Manager', 'Medical Coordinator'),
+  validate(createDoctorSchema),
+  doctorController.createDoctor
+);
+router.put(
+  '/:id',
+  requireRole('admin', 'Hospital Manager', 'Medical Coordinator'),
+  validate(updateDoctorSchema),
+  doctorController.updateDoctor
+);
+router.delete(
+  '/:id',
+  requireRole('admin', 'Hospital Manager', 'Medical Coordinator'),
+  validate(doctorIdParamSchema),
+  doctorController.deleteDoctor
+);
 
 export default router;

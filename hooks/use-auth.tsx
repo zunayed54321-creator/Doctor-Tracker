@@ -10,7 +10,7 @@ import {
   getAuthToken,
   subscribeUnauthorized,
 } from '@/lib/api-client';
-import type { AuthUser, LoginCredentials } from '@/types';
+import type { AuthUser, LoginCredentials, UpdatePasswordDto } from '@/types';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -18,6 +18,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   logout: () => Promise<void>;
+  updatePassword: (dto: UpdatePasswordDto) => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined);
@@ -116,6 +117,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.replace('/login');
   }, [queryClient, router]);
 
+  const updatePassword = React.useCallback(async (dto: UpdatePasswordDto) => {
+    const res = await authService.updatePassword(dto);
+    if (res?.user) {
+      setUser(res.user);
+    }
+  }, []);
+
   const value = React.useMemo<AuthContextValue>(
     () => ({
       user,
@@ -123,8 +131,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       login,
       logout,
+      updatePassword,
     }),
-    [user, isLoading, login, logout]
+    [user, isLoading, login, logout, updatePassword]
   );
 
   const showProtectedGate = !isPublicRoute && (isLoading || !user);

@@ -167,11 +167,48 @@ export interface DashboardStats {
   recentTimeline: ClinicalActivityItem[];
 }
 
+export type StaffRole =
+  | 'Hospital Manager'
+  | 'Medical Coordinator'
+  | 'Registration Officer';
+
+export type UserRole = 'admin' | StaffRole;
+
+export type StaffStatus = 'Active' | 'Suspended';
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: StaffStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateStaffDto {
+  name: string;
+  email: string;
+  role: StaffRole;
+  password: string;
+}
+
+export interface UpdateStaffDto {
+  role?: StaffRole;
+  status?: StaffStatus;
+}
+
+export interface UpdatePasswordDto {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface AuthUser {
   id: string;
   name: string;
-  role: string;
+  role: UserRole | string;
   email: string;
+  status?: StaffStatus;
   avatarUrl?: string;
 }
 

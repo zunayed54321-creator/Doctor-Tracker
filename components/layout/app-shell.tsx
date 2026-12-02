@@ -13,12 +13,15 @@ import {
   Menu,
   Plus,
   Search,
+  Settings,
+  ShieldCheck,
   Stethoscope,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 import {
   Dialog,
   DialogContent,
@@ -55,10 +58,15 @@ interface AppShellProps {
   onSearchChange?: (value: string) => void;
 }
 
-const NAV_ITEMS = [
+const PRIMARY_NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/doctors', label: 'Doctors', icon: Stethoscope },
   { href: '/patients', label: 'Patients', icon: Users },
+];
+
+const SECONDARY_NAV_ITEMS = [
+  { href: '/access-control', label: 'Access Control', icon: ShieldCheck },
+  { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
 function buildMobileBubbleNavPath(width: number): string {
@@ -335,12 +343,38 @@ export function AppShell({
 
             {/* Navigation */}
             <nav aria-label="Primary Navigation" className="space-y-1.5">
-              {NAV_ITEMS.map((item) => {
+              {PRIMARY_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive =
                   pathname === item.href ||
                   (item.href !== '/dashboard' &&
                     pathname.startsWith(item.href));
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#1E2022] text-white shadow-sm'
+                        : 'text-[#64748B] hover:bg-white hover:text-[#0F172A]'
+                    } ${collapsed ? 'justify-center px-0' : ''}`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!collapsed && <span>{item.label}</span>}
+                  </Link>
+                );
+              })}
+
+              <div className={collapsed ? 'px-2 py-2' : 'px-3 py-2'}>
+                <Separator />
+              </div>
+
+              {SECONDARY_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  pathname === item.href || pathname.startsWith(`${item.href}/`);
 
                 return (
                   <Link
@@ -813,12 +847,38 @@ export function AppShell({
               </div>
 
               <nav className="space-y-1.5">
-                {NAV_ITEMS.map((item) => {
+                {PRIMARY_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const isActive =
                     pathname === item.href ||
                     (item.href !== '/dashboard' &&
                       pathname.startsWith(item.href));
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className={`flex items-center gap-3 rounded-full px-4 py-3 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-[#1E2022] text-white'
+                          : 'text-[#64748B] hover:bg-[#F4F5F7] hover:text-[#0F172A]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+
+                <div className="px-3 py-2">
+                  <Separator />
+                </div>
+
+                {SECONDARY_NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    pathname === item.href || pathname.startsWith(`${item.href}/`);
 
                   return (
                     <Link

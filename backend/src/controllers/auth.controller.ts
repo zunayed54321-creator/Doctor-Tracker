@@ -46,3 +46,17 @@ export const me = asyncHandler(async (req: AuthenticatedRequest, res: Response) 
     data: user,
   });
 });
+
+export const updatePassword = asyncHandler(
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!req.user) {
+      throw ApiError.unauthorized('Authentication required');
+    }
+    const result = await authService.updateOwnPassword(req.user.id, req.body);
+    sendSuccess(res, {
+      statusCode: 200,
+      message: 'Password updated successfully',
+      data: result,
+    });
+  }
+);

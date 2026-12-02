@@ -5,7 +5,12 @@ import {
   setAuthToken,
   USER_STORAGE_KEY,
 } from '@/lib/api-client';
-import type { AuthResponse, AuthUser, LoginCredentials } from '@/types';
+import type {
+  AuthResponse,
+  AuthUser,
+  LoginCredentials,
+  UpdatePasswordDto,
+} from '@/types';
 
 export const authService = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
@@ -54,6 +59,26 @@ export const authService = {
     }
 
     clearStoredSession();
+  },
+
+  async updatePassword(dto: UpdatePasswordDto): Promise<AuthResponse> {
+    const res = await apiRequest<AuthResponse>('/auth/password', {
+      method: 'PUT',
+      body: {
+        currentPassword: dto.currentPassword,
+        newPassword: dto.newPassword,
+      },
+      skipAuthRedirect: true,
+    });
+
+    if (res?.token && res?.user) {
+      setAuthToken(res.token);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(res.user));
+      }
+    }
+
+    return res;
   },
 
   getStoredUser(): AuthUser | null {

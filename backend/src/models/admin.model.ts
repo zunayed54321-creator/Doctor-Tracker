@@ -1,4 +1,5 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
+import type { StaffStatus, UserRole } from '../types';
 
 export interface IAdmin extends Document {
   _id: mongoose.Types.ObjectId;
@@ -7,7 +8,8 @@ export interface IAdmin extends Document {
   email: string;
   passwordHash: string;
   passwordChangedAt?: Date;
-  role: 'admin';
+  role: UserRole;
+  status: StaffStatus;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -39,8 +41,18 @@ const adminSchema = new Schema<IAdmin>(
     },
     role: {
       type: String,
-      enum: ['admin'],
+      enum: [
+        'admin',
+        'Hospital Manager',
+        'Medical Coordinator',
+        'Registration Officer',
+      ],
       default: 'admin',
+    },
+    status: {
+      type: String,
+      enum: ['Active', 'Suspended'],
+      default: 'Active',
     },
   },
   {

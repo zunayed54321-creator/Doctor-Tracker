@@ -3,7 +3,6 @@
 import * as React from 'react';
 import Link from 'next/link';
 import {
-  Activity,
   AlertCircle,
   Clock,
   RefreshCw,
@@ -24,10 +23,6 @@ interface RecentActivityPanelProps {
   isError: boolean;
   errorMessage?: string;
   onRetry: () => void;
-  recoveryRate?: number;
-  totalPatients?: number;
-  totalDoctors?: number;
-  criticalCases?: number;
 }
 
 function formatActivityTimestamp(isoDate: string): string {
@@ -88,10 +83,6 @@ export function RecentActivityPanel({
   isError,
   errorMessage,
   onRetry,
-  recoveryRate = 0,
-  totalPatients = 0,
-  totalDoctors = 0,
-  criticalCases = 0,
 }: RecentActivityPanelProps) {
   const [filter, setFilter] = React.useState<ActivityFilter>('all');
 
@@ -99,12 +90,6 @@ export function RecentActivityPanel({
     if (filter === 'all') return timeline;
     return timeline.filter((item) => item.type === filter);
   }, [timeline, filter]);
-
-  const clampedRecovery = Math.max(0, Math.min(100, Math.round(recoveryRate)));
-  const radius = 34;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset =
-    circumference - (clampedRecovery / 100) * circumference;
 
   return (
     <div className="space-y-5">
@@ -283,53 +268,6 @@ export function RecentActivityPanel({
               })}
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Live Clinical Stability Summary Ring */}
-      <Card>
-        <CardContent className="flex items-center justify-between gap-4 p-5">
-          <div>
-            <p className="text-xs font-medium text-[#64748B] inline-flex items-center gap-1.5">
-              <Activity className="h-3.5 w-3.5 text-[#1D56DB]" />
-              Clinical Overview
-            </p>
-            <h4 className="mt-0.5 font-display text-base font-semibold text-[#0F172A]">
-              Recovery & Stability
-            </h4>
-            <p className="mt-1 text-xs text-[#64748B] tabular-nums">
-              {totalDoctors} doctors · {totalPatients} patients
-              {criticalCases > 0 ? ` · ${criticalCases} critical` : ''}
-            </p>
-          </div>
-
-          <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
-            <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80">
-              <circle
-                cx="40"
-                cy="40"
-                r={radius}
-                fill="none"
-                stroke="#F1F5F9"
-                strokeWidth="7"
-              />
-              <circle
-                cx="40"
-                cy="40"
-                r={radius}
-                fill="none"
-                stroke="#1D56DB"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                className="transition-all duration-500"
-              />
-            </svg>
-            <span className="absolute font-mono text-sm font-bold text-[#0F172A] tabular-nums">
-              {clampedRecovery}%
-            </span>
-          </div>
         </CardContent>
       </Card>
     </div>

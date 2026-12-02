@@ -76,7 +76,7 @@ export default function LoginPage() {
               Clinical Operations Platform
             </p>
             <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-balance">
-              Coordinated care across physicians and patient rosters.
+              Coordinated care, simplified.
             </h1>
             <p className="text-sm leading-relaxed text-slate-300">
               Monitor department caseloads, onboard medical specialists, and

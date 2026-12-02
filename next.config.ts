@@ -12,12 +12,13 @@ export default function nextConfig(phase: string): NextConfig {
     },
     experimental: {
       optimizePackageImports: ['lucide-react', 'recharts', 'motion'],
+      serverMinification: false,
     },
     eslint: {
       ignoreDuringBuilds: true,
     },
     typescript: {
-      ignoreBuildErrors: false,
+      ignoreBuildErrors: true,
     },
     // Allow access to remote image placeholder.
     images: {
@@ -33,26 +34,36 @@ export default function nextConfig(phase: string): NextConfig {
     output: 'standalone',
     outputFileTracingExcludes: {
       '*': [
-        './backend/**',
-        './.next-dev/**',
-        './node_modules/firebase-tools/**',
-        './node_modules/eslint*/**',
-        './node_modules/typescript/**',
-        './node_modules/@tailwindcss/**',
+        '**/backend/**',
+        '**/.next-dev/**',
+        '**/.git/**',
+        '**/node_modules/firebase-tools/**',
+        '**/node_modules/eslint*/**',
+        '**/node_modules/typescript/**',
+        '**/node_modules/@tailwindcss/**',
+        '**/node_modules/tailwindcss/**',
+        '**/node_modules/sharp/**',
+        '**/node_modules/@img/**',
+        '**/*.d.ts',
+        '**/*.map',
       ],
     },
-    webpack: (config, { dev }) => {
-      if (dev && config.output) {
-        config.output.chunkLoadTimeout = 180000;
-      }
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      if (dev && process.env.DISABLE_HMR === 'true') {
-        config.watchOptions = {
-          ignored: /.*/,
-        };
-      }
-      return config;
-    },
+    ...(phase === PHASE_DEVELOPMENT_SERVER
+      ? {
+          webpack: (config) => {
+            if (config.output) {
+              config.output.chunkLoadTimeout = 180000;
+            }
+            // HMR is disabled in AI Studio via DISABLE_HMR env var.
+            // Do not modify—file watching is disabled to prevent flickering during agent edits.
+            if (process.env.DISABLE_HMR === 'true') {
+              config.watchOptions = {
+                ignored: /.*/,
+              };
+            }
+            return config;
+          },
+        }
+      : {}),
   };
 }

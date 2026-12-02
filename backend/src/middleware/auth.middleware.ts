@@ -4,14 +4,14 @@ import jwt, { JwtPayload } from 'jsonwebtoken';
 import { env } from '../config/env';
 import { Admin } from '../models/admin.model';
 import { RevokedToken } from '../models/revokedToken.model';
-import { AuthenticatedRequest } from '../types';
+import { AuthenticatedRequest, UserRole } from '../types';
 import { ApiError } from '../utils/apiError';
 import { asyncHandler } from '../utils/asyncHandler';
 
 export interface AuthTokenPayload extends JwtPayload {
   sub: string;
   email: string;
-  role: 'admin';
+  role: UserRole;
   iatMs?: number;
 }
 
@@ -82,6 +82,12 @@ export const authenticate = asyncHandler(
       throw ApiError.unauthorized('Admin account no longer exists');
     }
 
+    if (admin.status === 'Suspended') {
+      throw ApiError.forbidden(
+        'Your account access has been suspended. Please contact a Hospital Manager.'
+      );
+    }
+
     if (isTokenIssuedBeforePasswordChange(decoded, admin.passwordChangedAt)) {
       throw ApiError.unauthorized(
         'Session is no longer valid after password change. Please sign in again.'
@@ -93,9 +99,30 @@ export const authenticate = asyncHandler(
       name: admin.name,
       email: admin.email,
       role: admin.role,
+      status: admin.status ?? 'Active',
     };
     req.token = token;
 
     next();
   }
 );
+
+export function requireRole(...allowedRoles: UserRole[]) {
+  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      next(ApiError.unauthorized('Authentication required'));
+      return;
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      next(
+        ApiError.forbidden(
+          'You do not have permission to perform this action.'
+        )
+      );
+      return;
+    }
+
+    next();
+  };
+}
