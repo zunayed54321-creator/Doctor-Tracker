@@ -1,23 +1,120 @@
-import { apiRequest, isUsingDemoFallback } from '@/lib/api-client';
-import { demoStore } from '@/lib/demo-data';
+import { apiPaginatedRequest, apiRequest } from '@/lib/api-client';
 import type {
   CreatePatientDto,
   PaginatedResponse,
   Patient,
+  PatientConditionStatus,
   PatientQueryParams,
   UpdatePatientDto,
 } from '@/types';
 
-const delay = (ms = 220) => new Promise((resolve) => setTimeout(resolve, ms));
+export interface BackendPatientDoctor {
+  id: string;
+  name: string;
+  specialization: string;
+  hospital?: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface BackendPatientDto {
+  id: string;
+  name: string;
+  doctorId: string | null;
+  doctor?: BackendPatientDoctor | null;
+  condition: string;
+  contact: string;
+  status: PatientConditionStatus;
+  age?: number;
+  gender?: 'Male' | 'Female' | 'Other';
+  email?: string;
+  visitDate?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export function mapBackendPatient(raw: BackendPatientDto): Patient {
+  const assignedDoctorId = raw.doctorId ?? raw.doctor?.id ?? null;
+  return {
+    id: raw.id,
+    name: raw.name,
+    age: raw.age,
+    gender: raw.gender,
+    phone: raw.contact || '',
+    contact: raw.contact || '',
+    email: raw.email,
+    condition: raw.condition,
+    status: raw.status,
+    assignedDoctorId,
+    assignedDoctorName: raw.doctor?.name,
+    assignedDoctorSpecialization: raw.doctor?.specialization,
+    assignedDoctorHospital: raw.doctor?.hospital,
+    visitDate:
+      raw.visitDate ||
+      (raw.createdAt ? String(raw.createdAt).slice(0, 10) : undefined),
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    notes: raw.notes,
+  };
+}
+
+function buildCreatePatientPayload(dto: CreatePatientDto) {
+  const payload: Record<string, unknown> = {
+    name: dto.name.trim(),
+    doctorId: dto.assignedDoctorId,
+    condition: dto.condition.trim(),
+    contact: dto.phone.trim(),
+    status: dto.status,
+  };
+
+  if (dto.age !== undefined && !Number.isNaN(dto.age)) {
+    payload.age = dto.age;
+  }
+  if (dto.gender) {
+    payload.gender = dto.gender;
+  }
+  if (dto.email?.trim()) {
+    payload.email = dto.email.trim().toLowerCase();
+  }
+  if (dto.visitDate?.trim()) {
+    payload.visitDate = dto.visitDate.trim();
+  }
+  if (dto.notes?.trim()) {
+    payload.notes = dto.notes.trim();
+  }
+
+  return payload;
+}
+
+function buildUpdatePatientPayload(dto: UpdatePatientDto) {
+  const payload: Record<string, unknown> = {};
+
+  if (dto.name !== undefined) payload.name = dto.name.trim();
+  if (dto.assignedDoctorId !== undefined) payload.doctorId = dto.assignedDoctorId;
+  if (dto.condition !== undefined) payload.condition = dto.condition.trim();
+  if (dto.phone !== undefined) payload.contact = dto.phone.trim();
+  if (dto.status !== undefined) payload.status = dto.status;
+  if (dto.age !== undefined && !Number.isNaN(dto.age)) payload.age = dto.age;
+  if (dto.gender !== undefined) payload.gender = dto.gender;
+  if (dto.email !== undefined && dto.email.trim()) {
+    payload.email = dto.email.trim().toLowerCase();
+  }
+  if (dto.visitDate !== undefined && dto.visitDate.trim()) {
+    payload.visitDate = dto.visitDate.trim();
+  }
+  if (dto.notes !== undefined) {
+    payload.notes = dto.notes.trim();
+  }
+
+  return payload;
+}
 
 export const patientsService = {
-  async list(params: PatientQueryParams = {}): Promise<PaginatedResponse<Patient>> {
-    if (isUsingDemoFallback()) {
-      await delay();
-      return demoStore.getPatients(params);
-    }
-
-    return apiRequest<PaginatedResponse<Patient>>('/patients', {
+  async list(
+    params: PatientQueryParams = {}
+  ): Promise<PaginatedResponse<Patient>> {
+    const response = await apiPaginatedRequest<BackendPatientDto>('/patients', {
       method: 'GET',
       params: {
         search: params.search,
@@ -30,56 +127,38 @@ export const patientsService = {
         limit: params.limit,
       },
     });
+
+    return {
+      data: response.data.map(mapBackendPatient),
+      meta: response.meta,
+    };
   },
 
   async getById(id: string): Promise<Patient> {
-    if (isUsingDemoFallback()) {
-      await delay(160);
-      const patient = demoStore.getPatientById(id);
-      if (!patient) throw new Error('Patient record not found.');
-      return patient;
-    }
-
-    return apiRequest<Patient>(`/patients/${id}`, {
+    const raw = await apiRequest<BackendPatientDto>(`/patients/${id}`, {
       method: 'GET',
     });
+    return mapBackendPatient(raw);
   },
 
   async create(dto: CreatePatientDto): Promise<Patient> {
-    if (isUsingDemoFallback()) {
-      await delay(240);
-      return demoStore.createPatient(dto);
-    }
-
-    return apiRequest<Patient>('/patients', {
+    const raw = await apiRequest<BackendPatientDto>('/patients', {
       method: 'POST',
-      body: dto,
+      body: buildCreatePatientPayload(dto),
     });
+    return mapBackendPatient(raw);
   },
 
   async update(id: string, dto: UpdatePatientDto): Promise<Patient> {
-    if (isUsingDemoFallback()) {
-      await delay(220);
-      const updated = demoStore.updatePatient(id, dto);
-      if (!updated) throw new Error('Patient record not found.');
-      return updated;
-    }
-
-    return apiRequest<Patient>(`/patients/${id}`, {
+    const raw = await apiRequest<BackendPatientDto>(`/patients/${id}`, {
       method: 'PUT',
-      body: dto,
+      body: buildUpdatePatientPayload(dto),
     });
+    return mapBackendPatient(raw);
   },
 
-  async remove(id: string): Promise<{ success: boolean }> {
-    if (isUsingDemoFallback()) {
-      await delay(200);
-      const ok = demoStore.deletePatient(id);
-      if (!ok) throw new Error('Patient record not found.');
-      return { success: true };
-    }
-
-    return apiRequest<{ success: boolean }>(`/patients/${id}`, {
+  async remove(id: string): Promise<{ id: string }> {
+    return apiRequest<{ id: string }>(`/patients/${id}`, {
       method: 'DELETE',
     });
   },

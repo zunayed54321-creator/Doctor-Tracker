@@ -299,10 +299,84 @@ export async function getRecentActivity(query: DashboardQuery) {
   const [recentDoctors, recentPatients] = await Promise.all([
     Doctor.find(doctorFilter).sort({ createdAt: -1 }).limit(limit),
     Patient.find(patientFilter)
-      .populate('doctorId', 'name specialization hospital')
+      .populate('doctorId', 'name specialization hospital email phone')
       .sort({ createdAt: -1 })
       .limit(limit),
   ]);
+
+  const recentDoctorIds = recentDoctors.map((doc) => doc._id);
+  const doctorPatientCounts =
+    recentDoctorIds.length > 0
+      ? await Patient.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+          { $match: { doctorId: { $in: recentDoctorIds } } },
+          { $group: { _id: '$doctorId', count: { $sum: 1 } } },
+        ])
+      : [];
+
+  const countMap = new Map<string, number>();
+  for (const row of doctorPatientCounts) {
+    countMap.set(String(row._id), row.count);
+  }
+
+  const formattedRecentDoctors = recentDoctors.map((doc) => ({
+    ...doc.toJSON(),
+    patientCount: countMap.get(String(doc._id)) ?? 0,
+  }));
+
+  const formattedRecentPatients = recentPatients.map((pat) => {
+    const populated = pat.doctorId as unknown as
+      | {
+          _id: mongoose.Types.ObjectId;
+          name: string;
+          specialization: string;
+          hospital: string;
+          email: string;
+          phone: string;
+        }
+      | mongoose.Types.ObjectId
+      | null;
+
+    let doctorIdStr: string | null = null;
+    let doctorSummary: {
+      id: string;
+      name: string;
+      specialization: string;
+      hospital: string;
+      email: string;
+      phone: string;
+    } | null = null;
+
+    if (populated && typeof populated === 'object' && 'name' in populated) {
+      doctorIdStr = String(populated._id);
+      doctorSummary = {
+        id: String(populated._id),
+        name: populated.name,
+        specialization: populated.specialization,
+        hospital: populated.hospital,
+        email: populated.email,
+        phone: populated.phone,
+      };
+    } else if (populated) {
+      doctorIdStr = String(populated);
+    }
+
+    return {
+      id: pat.id,
+      name: pat.name,
+      doctorId: doctorIdStr,
+      doctor: doctorSummary,
+      condition: pat.condition,
+      contact: pat.contact,
+      status: pat.status,
+      ...(pat.age !== undefined ? { age: pat.age } : {}),
+      ...(pat.gender ? { gender: pat.gender } : {}),
+      ...(pat.email ? { email: pat.email } : {}),
+      ...(pat.visitDate ? { visitDate: pat.visitDate } : {}),
+      ...(pat.notes ? { notes: pat.notes } : {}),
+      createdAt: pat.createdAt,
+      updatedAt: pat.updatedAt,
+    };
+  });
 
   const timeline = [
     ...recentDoctors.map((doc) => ({
@@ -310,27 +384,26 @@ export async function getRecentActivity(query: DashboardQuery) {
       id: doc.id,
       title: doc.name,
       subtitle: `${doc.specialization} · ${doc.hospital}`,
+      status: doc.status,
       createdAt: doc.createdAt,
     })),
-    ...recentPatients.map((pat) => {
-      const doc = pat.doctorId as unknown as { name?: string } | null;
-      return {
-        type: 'patient' as const,
-        id: pat.id,
-        title: pat.name,
-        subtitle: doc?.name
-          ? `${pat.condition} · Assigned to ${doc.name}`
-          : pat.condition,
-        createdAt: pat.createdAt,
-      };
-    }),
+    ...formattedRecentPatients.map((pat) => ({
+      type: 'patient' as const,
+      id: pat.id,
+      title: pat.name,
+      subtitle: pat.doctor?.name
+        ? `${pat.condition} · Assigned to ${pat.doctor.name}`
+        : pat.condition,
+      status: pat.status,
+      createdAt: pat.createdAt,
+    })),
   ]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, limit * 2);
 
   return {
-    recentDoctors: recentDoctors.map((doc) => doc.toJSON()),
-    recentPatients: recentPatients.map((pat) => pat.toJSON()),
+    recentDoctors: formattedRecentDoctors,
+    recentPatients: formattedRecentPatients,
     timeline,
   };
 }

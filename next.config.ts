@@ -8,7 +8,7 @@ export default function nextConfig(phase: string): NextConfig {
     allowedDevOrigins: ['*.run.app', 'localhost'],
     onDemandEntries: {
       maxInactiveAge: 1000 * 60 * 60,
-      pagesBufferLength: 10,
+      pagesBufferLength: 20,
     },
     experimental: {
       optimizePackageImports: ['lucide-react', 'recharts', 'motion'],

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   dashboardService,
   type DashboardQueryParams,
@@ -14,6 +14,8 @@ export const dashboardKeys = {
     [...dashboardKeys.all, 'patients-per-doctor', params] as const,
   monthlyStatistics: (params: DashboardQueryParams) =>
     [...dashboardKeys.all, 'monthly-statistics', params] as const,
+  recentActivity: (params: DashboardQueryParams) =>
+    [...dashboardKeys.all, 'recent-activity', params] as const,
 };
 
 export function useDashboardStats(params: DashboardQueryParams = {}) {
@@ -37,14 +39,9 @@ export function useMonthlyStatistics(params: DashboardQueryParams = {}) {
   });
 }
 
-export function useToggleScheduleSlot() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ dayKey, slotId }: { dayKey: string; slotId: string }) =>
-      dashboardService.toggleScheduleSlot(dayKey, slotId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
-    },
+export function useRecentActivity(params: DashboardQueryParams = {}) {
+  return useQuery({
+    queryKey: dashboardKeys.recentActivity(params),
+    queryFn: () => dashboardService.getRecentActivity(params),
   });
 }

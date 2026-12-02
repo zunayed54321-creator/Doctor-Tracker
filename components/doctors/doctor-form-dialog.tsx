@@ -48,25 +48,29 @@ const doctorSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(3, 'Doctor name must be at least 3 characters')
-    .max(80, 'Doctor name is too long'),
+    .min(2, 'Doctor name must be at least 2 characters')
+    .max(120, 'Doctor name is too long'),
   specialization: z.string().trim().min(2, 'Specialization is required'),
   hospital: z.string().trim().min(2, 'Hospital name is required'),
   phone: z
     .string()
     .trim()
-    .min(7, 'Enter a valid phone number')
-    .max(25, 'Phone number is too long'),
+    .min(6, 'Enter a valid phone number')
+    .max(30, 'Phone number is too long'),
   email: z.string().trim().email('Enter a valid email address'),
-  hospitalAddress: z.string().trim().optional(),
-  consultationHours: z.string().trim().optional(),
+  hospitalAddress: z.string().trim().max(250).optional(),
+  consultationHours: z.string().trim().max(120).optional(),
   status: z.enum([
     'Available Now',
     'In Consultation',
     'On Rounds',
     'Off Duty',
   ]),
-  bio: z.string().trim().max(400, 'Bio must be under 400 characters').optional(),
+  bio: z
+    .string()
+    .trim()
+    .max(1000, 'Bio must be under 1000 characters')
+    .optional(),
 });
 
 type DoctorFormValues = z.infer<typeof doctorSchema>;
@@ -117,10 +121,11 @@ export function DoctorFormDialog({
           hospital: doctor.hospital,
           phone: doctor.phone,
           email: doctor.email,
-          hospitalAddress: doctor.hospitalAddress,
-          consultationHours: doctor.consultationHours,
+          hospitalAddress: doctor.hospitalAddress ?? '',
+          consultationHours:
+            doctor.consultationHours ?? 'Mon – Fri · 09:00 AM – 05:00 PM',
           status: doctor.status,
-          bio: doctor.bio,
+          bio: doctor.bio ?? '',
         });
       } else {
         reset({

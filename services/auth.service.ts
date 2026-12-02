@@ -1,42 +1,27 @@
 import {
   apiRequest,
+  clearStoredSession,
   getAuthToken,
-  isUsingDemoFallback,
   setAuthToken,
+  USER_STORAGE_KEY,
 } from '@/lib/api-client';
-import { DEMO_ADMIN_USER } from '@/lib/demo-data';
 import type { AuthResponse, AuthUser, LoginCredentials } from '@/types';
-
-const USER_STORAGE_KEY = 'medtrack_auth_user';
 
 export const authService = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    if (isUsingDemoFallback()) {
-      await new Promise((r) => setTimeout(r, 450));
-      if (!credentials.email.includes('@') || credentials.password.length < 4) {
-        throw new Error('Invalid email or password format.');
-      }
-      const demoResponse: AuthResponse = {
-        token: 'demo-session-token-preview-only',
-        user: {
-          ...DEMO_ADMIN_USER,
-          email: credentials.email,
-        },
-      };
-      setAuthToken(demoResponse.token);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(
-          USER_STORAGE_KEY,
-          JSON.stringify(demoResponse.user)
-        );
-      }
-      return demoResponse;
-    }
-
     const res = await apiRequest<AuthResponse>('/auth/login', {
       method: 'POST',
-      body: credentials,
+      body: {
+        email: credentials.email.trim().toLowerCase(),
+        password: credentials.password,
+      },
+      skipAuthRedirect: true,
     });
+
+    if (!res?.token || !res?.user) {
+      throw new Error('Unexpected authentication response from server.');
+    }
+
     setAuthToken(res.token);
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(res.user));
@@ -45,51 +30,30 @@ export const authService = {
   },
 
   async me(): Promise<AuthUser> {
-    if (isUsingDemoFallback()) {
-      return this.getStoredUser() ?? DEMO_ADMIN_USER;
-    }
-
     const user = await apiRequest<AuthUser>('/auth/me', {
       method: 'GET',
     });
+
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
     }
     return user;
   },
 
-  async loginDemoAdmin(): Promise<AuthResponse> {
-    const demoResponse: AuthResponse = {
-      token: 'demo-session-token-preview-only',
-      user: DEMO_ADMIN_USER,
-    };
-    setAuthToken(demoResponse.token);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(
-        USER_STORAGE_KEY,
-        JSON.stringify(demoResponse.user)
-      );
-      window.sessionStorage.setItem('medtrack_demo_mode', 'true');
-    }
-    return demoResponse;
-  },
-
   async logout(): Promise<void> {
     const hasToken = Boolean(getAuthToken());
-    if (!isUsingDemoFallback() && hasToken) {
+    if (hasToken) {
       try {
-        await apiRequest<{ success?: boolean }>('/auth/logout', {
+        await apiRequest<{ loggedOut?: boolean }>('/auth/logout', {
           method: 'POST',
+          skipAuthRedirect: true,
         });
       } catch {
-        // Proceed with client session cleanup even if backend token already expired
+        // Proceed with local session cleanup even if token already expired
       }
     }
 
-    setAuthToken(null);
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(USER_STORAGE_KEY);
-    }
+    clearStoredSession();
   },
 
   getStoredUser(): AuthUser | null {

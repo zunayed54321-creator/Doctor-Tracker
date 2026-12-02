@@ -40,8 +40,13 @@ const patientSchema = z.object({
     .min(0, 'Age cannot be negative')
     .max(125, 'Enter a realistic age'),
   gender: z.enum(['Male', 'Female', 'Other']),
-  phone: z.string().trim().min(7, 'Enter a valid phone number'),
-  email: z.string().trim().email('Enter a valid email address'),
+  phone: z.string().trim().min(4, 'Enter a valid phone or contact number'),
+  email: z
+    .string()
+    .trim()
+    .email('Enter a valid email address')
+    .or(z.literal(''))
+    .optional(),
   condition: z.string().trim().min(2, 'Clinical condition is required'),
   status: z.enum([
     'Stable',
@@ -52,7 +57,7 @@ const patientSchema = z.object({
   ]),
   assignedDoctorId: z.string().nullable(),
   visitDate: z.string().min(4, 'Visit date is required'),
-  notes: z.string().max(500).optional(),
+  notes: z.string().max(1000).optional(),
 });
 
 type PatientFormValues = z.infer<typeof patientSchema>;
@@ -78,10 +83,13 @@ export function PatientFormDialog({
   const createPatient = useCreatePatient();
   const updatePatient = useUpdatePatient();
 
+  const todayIso = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
+
   const {
     register,
     handleSubmit,
     setValue,
+    setError,
     watch,
     reset,
     formState: { errors },
@@ -96,7 +104,7 @@ export function PatientFormDialog({
       condition: '',
       status: 'Stable',
       assignedDoctorId: null,
-      visitDate: '2026-11-30',
+      visitDate: todayIso,
       notes: '',
     },
   });
@@ -106,14 +114,14 @@ export function PatientFormDialog({
       if (patient) {
         reset({
           name: patient.name,
-          age: patient.age,
-          gender: patient.gender,
+          age: patient.age ?? 35,
+          gender: patient.gender ?? 'Other',
           phone: patient.phone,
-          email: patient.email,
+          email: patient.email ?? '',
           condition: patient.condition,
           status: patient.status,
           assignedDoctorId: patient.assignedDoctorId,
-          visitDate: patient.visitDate,
+          visitDate: patient.visitDate || todayIso,
           notes: patient.notes || '',
         });
       } else {
@@ -126,12 +134,12 @@ export function PatientFormDialog({
           condition: '',
           status: 'Stable',
           assignedDoctorId: doctors[0]?.id ?? null,
-          visitDate: '2026-11-30',
+          visitDate: todayIso,
           notes: '',
         });
       }
     }
-  }, [open, patient, reset, doctors]);
+  }, [open, patient, reset, doctors, todayIso]);
 
   const genderVal = watch('gender');
   const statusVal = watch('status');
@@ -139,10 +147,21 @@ export function PatientFormDialog({
   const isPending = createPatient.isPending || updatePatient.isPending;
 
   const onSubmit = async (values: PatientFormValues) => {
+    const resolvedDoctorId =
+      values.assignedDoctorId === 'unassigned' ? null : values.assignedDoctorId;
+
+    if (!isEditing && !resolvedDoctorId) {
+      setError('assignedDoctorId', {
+        type: 'manual',
+        message: 'Please select an attending doctor before registering a patient.',
+      });
+      return;
+    }
+
     const payload = {
       ...values,
-      assignedDoctorId:
-        values.assignedDoctorId === 'unassigned' ? null : values.assignedDoctorId,
+      email: values.email?.trim() || undefined,
+      assignedDoctorId: resolvedDoctorId,
     };
 
     if (isEditing && patient) {
@@ -256,7 +275,9 @@ export function PatientFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="patient-doctor">Assigned Doctor</Label>
+              <Label htmlFor="patient-doctor">
+                Assigned Doctor {!isEditing && '*'}
+              </Label>
               <Select
                 value={doctorIdVal ?? 'unassigned'}
                 onValueChange={(v) =>
@@ -271,7 +292,9 @@ export function PatientFormDialog({
                   <SelectValue placeholder="Select attending doctor" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                  {isEditing && (
+                    <SelectItem value="unassigned">Unassigned</SelectItem>
+                  )}
                   {doctors.map((doc) => (
                     <SelectItem key={doc.id} value={doc.id}>
                       {doc.name} ({doc.specialization})
@@ -279,6 +302,11 @@ export function PatientFormDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {errors.assignedDoctorId && (
+                <p className="text-xs text-red-600">
+                  {errors.assignedDoctorId.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

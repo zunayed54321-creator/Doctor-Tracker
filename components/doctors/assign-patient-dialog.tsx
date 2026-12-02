@@ -83,7 +83,8 @@ export function AssignPatientDialog({
           !q ||
           p.name.toLowerCase().includes(q) ||
           p.condition.toLowerCase().includes(q) ||
-          p.medicalRecordNumber.toLowerCase().includes(q)
+          p.phone.toLowerCase().includes(q) ||
+          p.id.toLowerCase().includes(q)
       );
   }, [patientsResp?.data, doctorId, searchTerm]);
 
@@ -120,7 +121,7 @@ export function AssignPatientDialog({
         email: '',
         condition: '',
         status: 'Under Observation',
-        visitDate: '2026-11-30',
+        visitDate: new Date().toISOString().slice(0, 10),
         notes: '',
       });
     }
@@ -160,7 +161,7 @@ export function AssignPatientDialog({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
-                placeholder="Search by patient name, MRN, or condition..."
+                placeholder="Search by patient name, condition, or phone..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -183,10 +184,7 @@ export function AssignPatientDialog({
                         {patient.name}
                       </p>
                       <p className="truncate text-xs text-[#64748B]">
-                        <span className="font-mono">
-                          {patient.medicalRecordNumber}
-                        </span>{' '}
-                        · {patient.condition}
+                        {patient.condition}
                         {patient.assignedDoctorName
                           ? ` · Currently with ${patient.assignedDoctorName}`
                           : ' · Unassigned'}

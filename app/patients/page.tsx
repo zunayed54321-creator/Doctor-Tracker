@@ -162,7 +162,7 @@ export default function PatientsPage() {
             <Input
               type="search"
               aria-label="Search patients"
-              placeholder="Search patient name or ID / MRN..."
+              placeholder="Search patient name, condition, or contact..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -327,10 +327,18 @@ export default function PatientsPage() {
                         <p className="font-semibold text-[#0F172A]">
                           {patient.name}
                         </p>
-                        <p className="font-mono text-[11px] text-[#64748B]">
-                          {patient.medicalRecordNumber} · {patient.age} yrs ·{' '}
-                          {patient.gender}
-                        </p>
+                        {(patient.age !== undefined || patient.gender) && (
+                          <p className="text-[11px] text-[#64748B]">
+                            {[
+                              patient.age !== undefined
+                                ? `${patient.age} yrs`
+                                : null,
+                              patient.gender,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="font-medium text-slate-700 max-w-[200px]">
@@ -357,20 +365,24 @@ export default function PatientsPage() {
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-[#64748B] tabular-nums whitespace-nowrap">
-                      {patient.visitDate}
+                      {patient.visitDate || '—'}
                     </TableCell>
                     <TableCell>
                       <div className="space-y-0.5 text-xs text-[#64748B]">
-                        <div className="flex items-center gap-1.5 tabular-nums">
-                          <Phone className="h-3 w-3 shrink-0" />
-                          <span>{patient.phone}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Mail className="h-3 w-3 shrink-0" />
-                          <span className="truncate max-w-[160px]">
-                            {patient.email}
-                          </span>
-                        </div>
+                        {patient.phone && (
+                          <div className="flex items-center gap-1.5 tabular-nums">
+                            <Phone className="h-3 w-3 shrink-0" />
+                            <span>{patient.phone}</span>
+                          </div>
+                        )}
+                        {patient.email && (
+                          <div className="flex items-center gap-1.5">
+                            <Mail className="h-3 w-3 shrink-0" />
+                            <span className="truncate max-w-[160px]">
+                              {patient.email}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">

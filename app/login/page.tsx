@@ -6,39 +6,37 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   Activity,
+  AlertCircle,
   ArrowRight,
   Eye,
   EyeOff,
   Loader2,
-  ShieldCheck,
   Stethoscope,
   Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
-import { API_BASE_URL } from '@/lib/api-client';
+import { IS_API_CONFIGURED } from '@/lib/api-client';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid administrator email'),
   password: z
     .string()
-    .min(4, 'Password must be at least 4 characters')
-    .max(100),
+    .min(6, 'Password must be at least 6 characters')
+    .max(128, 'Password is too long'),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const { login, loginAsDemoAdmin, isDemoMode } = useAuth();
+  const { login } = useAuth();
   const [showPassword, setShowPassword] = React.useState(false);
   const [authError, setAuthError] = React.useState<string | null>(null);
-  const [isDemoLoading, setIsDemoLoading] = React.useState(false);
 
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -56,18 +54,6 @@ export default function LoginPage() {
       setAuthError(
         err instanceof Error ? err.message : 'Unable to authenticate.'
       );
-    }
-  };
-
-  const handleDemoLogin = async () => {
-    setAuthError(null);
-    setIsDemoLoading(true);
-    try {
-      setValue('email', 'admin@medtrack.clinic');
-      setValue('password', 'demo-admin-pass');
-      await loginAsDemoAdmin();
-    } finally {
-      setIsDemoLoading(false);
     }
   };
 
@@ -106,7 +92,7 @@ export default function LoginPage() {
                 Doctor Directory
               </p>
               <p className="mt-0.5 text-xs text-slate-400">
-                Specialties & schedules
+                Specialties & rosters
               </p>
             </div>
             <div className="rounded-2xl bg-white/5 p-3.5 border border-white/10">
@@ -133,6 +119,22 @@ export default function LoginPage() {
               </p>
             </div>
 
+            {!IS_API_CONFIGURED && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>
+                  Backend API URL is not configured. Set{' '}
+                  <code className="font-mono font-semibold">
+                    NEXT_PUBLIC_API_URL
+                  </code>{' '}
+                  in your deployment environment to sign in.
+                </span>
+              </div>
+            )}
+
             {authError && (
               <div
                 role="alert"
@@ -146,10 +148,10 @@ export default function LoginPage() {
               <div className="space-y-1.5">
                 <Input
                   id="login-email"
-                  type="text"
+                  type="email"
                   autoComplete="email"
-                  aria-label="Enter your phone or email"
-                  placeholder="Enter your phone or email"
+                  aria-label="Administrator email"
+                  placeholder="Enter your administrator email"
                   className="placeholder:text-slate-400/75"
                   {...register('email')}
                 />
@@ -194,7 +196,7 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 className="w-full h-11"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !IS_API_CONFIGURED}
               >
                 {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -206,38 +208,6 @@ export default function LoginPage() {
                 )}
               </Button>
             </form>
-
-            <div className="relative py-1">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-[#E5E7EB]" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-3 text-[#64748B]">
-                  Preview & Integration
-                </span>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              variant="dark"
-              onClick={handleDemoLogin}
-              disabled={isDemoLoading}
-              className="w-full h-11"
-            >
-              {isDemoLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <ShieldCheck className="h-4 w-4" />
-              )}
-              Continue with Demo Admin Session
-            </Button>
-
-            <p className="text-center text-xs text-[#64748B]">
-              {isDemoMode
-                ? 'Isolated Demo Mode active. Set NEXT_PUBLIC_API_URL to authenticate against your Express + MongoDB backend.'
-                : `Connected to API: ${API_BASE_URL}`}
-            </p>
           </div>
         </div>
       </div>

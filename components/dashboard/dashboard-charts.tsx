@@ -47,6 +47,8 @@ const VIEW_META: Record<ChartView, { title: string; subtitle: string }> = {
   },
 };
 
+const emptySubscribe = () => () => {};
+
 export function DashboardCharts({
   monthlyStats,
   patientsPerDoctor,
@@ -54,8 +56,13 @@ export function DashboardCharts({
 }: DashboardChartsProps) {
   const router = useRouter();
   const [activeView, setActiveView] = React.useState<ChartView>('overview');
+  const isMounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-  if (isLoading) {
+  if (isLoading || !isMounted) {
     return (
       <Card className="w-full">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">

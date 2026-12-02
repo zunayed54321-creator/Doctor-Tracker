@@ -1,129 +1,155 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { Activity, Loader2 } from 'lucide-react';
 import { authService } from '@/services/auth.service';
-import { DEMO_ADMIN_USER } from '@/lib/demo-data';
-import { getAuthToken, isUsingDemoFallback, setAuthToken } from '@/lib/api-client';
+import {
+  clearStoredSession,
+  getAuthToken,
+  subscribeUnauthorized,
+} from '@/lib/api-client';
 import type { AuthUser, LoginCredentials } from '@/types';
 
 interface AuthContextValue {
   user: AuthUser | null;
+  isAuthenticated: boolean;
   isLoading: boolean;
-  isDemoMode: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
-  loginAsDemoAdmin: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined);
 
-const subscribeNoop = () => () => {};
+const PUBLIC_ROUTES = new Set(['/login']);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [userOverride, setUserOverride] = React.useState<
-    AuthUser | null | undefined
-  >(undefined);
   const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
 
-  const isHydrated = React.useSyncExternalStore(
-    subscribeNoop,
-    () => true,
-    () => false
-  );
+  const [user, setUser] = React.useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
 
-  const isDemoMode = React.useSyncExternalStore(
-    subscribeNoop,
-    () => isUsingDemoFallback(),
-    () => true
-  );
+  const isPublicRoute = PUBLIC_ROUTES.has(pathname ?? '');
 
-  // Sync authenticated session with GET /api/auth/me when connected to external backend
+  // Verify existing JWT session against GET /api/auth/me on initial mount
   React.useEffect(() => {
-    if (!isHydrated || isDemoMode) return;
-    const token = getAuthToken();
-    if (!token) return;
-
     let active = true;
-    authService
-      .me()
-      .then((me) => {
-        if (active) setUserOverride(me);
-      })
-      .catch(() => {
+
+    async function verifySession() {
+      const token = getAuthToken();
+      if (!token) {
+        clearStoredSession();
         if (active) {
-          setAuthToken(null);
-          setUserOverride(null);
+          setUser(null);
+          setIsLoading(false);
         }
-      });
+        return;
+      }
+
+      try {
+        const verifiedUser = await authService.me();
+        if (active) {
+          setUser(verifiedUser);
+          setIsLoading(false);
+        }
+      } catch {
+        clearStoredSession();
+        if (active) {
+          setUser(null);
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void verifySession();
 
     return () => {
       active = false;
     };
-  }, [isHydrated, isDemoMode]);
+  }, []);
 
-  const resolvedUser = React.useMemo<AuthUser | null>(() => {
-    if (!isHydrated) return null;
-    if (userOverride !== undefined) return userOverride;
+  // Listen for HTTP 401 responses from any API request and force re-authentication
+  React.useEffect(() => {
+    return subscribeUnauthorized(() => {
+      clearStoredSession();
+      setUser(null);
+      setIsLoading(false);
+      queryClient.clear();
+      if (pathname !== '/login') {
+        router.replace('/login');
+      }
+    });
+  }, [pathname, queryClient, router]);
 
-    const stored = authService.getStoredUser();
-    if (stored) return stored;
+  // Enforce route protection for authenticated routes and redirect signed-in admins away from /login
+  React.useEffect(() => {
+    if (isLoading) return;
 
-    const signedOutFlag =
-      typeof window !== 'undefined' &&
-      window.sessionStorage.getItem('medtrack_signed_out') === 'true';
-
-    if (isDemoMode && !signedOutFlag) {
-      setAuthToken('demo-session-token-preview-only');
-      return DEMO_ADMIN_USER;
+    if (!user && !isPublicRoute) {
+      router.replace('/login');
+      return;
     }
 
-    return null;
-  }, [isHydrated, isDemoMode, userOverride]);
+    if (user && isPublicRoute) {
+      router.replace('/dashboard');
+    }
+  }, [isLoading, user, isPublicRoute, router]);
 
   const login = React.useCallback(
     async (credentials: LoginCredentials) => {
       const res = await authService.login(credentials);
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.removeItem('medtrack_signed_out');
-      }
-      setUserOverride(res.user);
-      router.push('/dashboard');
+      queryClient.clear();
+      setUser(res.user);
+      setIsLoading(false);
+      router.replace('/dashboard');
     },
-    [router]
+    [queryClient, router]
   );
-
-  const loginAsDemoAdmin = React.useCallback(async () => {
-    const res = await authService.loginDemoAdmin();
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem('medtrack_signed_out');
-    }
-    setUserOverride(res.user);
-    router.push('/dashboard');
-  }, [router]);
 
   const logout = React.useCallback(async () => {
     await authService.logout();
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem('medtrack_signed_out', 'true');
-    }
-    setUserOverride(null);
-    router.push('/login');
-  }, [router]);
+    setUser(null);
+    queryClient.clear();
+    router.replace('/login');
+  }, [queryClient, router]);
 
-  const value = React.useMemo(
+  const value = React.useMemo<AuthContextValue>(
     () => ({
-      user: resolvedUser,
-      isLoading: !isHydrated,
-      isDemoMode,
+      user,
+      isAuthenticated: Boolean(user),
+      isLoading,
       login,
-      loginAsDemoAdmin,
       logout,
     }),
-    [resolvedUser, isHydrated, isDemoMode, login, loginAsDemoAdmin, logout]
+    [user, isLoading, login, logout]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  const showProtectedGate = !isPublicRoute && (isLoading || !user);
+
+  return (
+    <AuthContext.Provider value={value}>
+      {showProtectedGate ? (
+        <div className="min-h-screen bg-[#F4F5F7] flex flex-col items-center justify-center p-6 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1E2022] text-white shadow-sm mb-4">
+            <Activity className="h-5 w-5" />
+          </div>
+          <div className="flex items-center gap-2 text-sm font-medium text-[#0F172A]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#1D56DB]" />
+            <span>
+              {isLoading
+                ? 'Verifying administrator session...'
+                : 'Redirecting to sign in...'}
+            </span>
+          </div>
+        </div>
+      ) : (
+        children
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

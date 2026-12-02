@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { DATABASE_NAME } from '../config/db';
 import { sendSuccess } from '../utils/apiResponse';
 
 const DB_STATES: Record<number, string> = {
@@ -22,6 +23,7 @@ export function getHealth(_req: Request, res: Response): void {
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
       database: dbStatus,
+      databaseName: isHealthy ? mongoose.connection.name : DATABASE_NAME,
     },
   });
 }

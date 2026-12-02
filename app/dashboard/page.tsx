@@ -18,36 +18,12 @@ import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import dynamic from 'next/dynamic';
+import { DashboardCharts } from '@/components/dashboard/dashboard-charts';
 import { ImageWithFallback } from '@/components/shared/image-with-fallback';
 import { ErrorState } from '@/components/shared/state-views';
-import { SchedulePanel } from '@/components/dashboard/schedule-panel';
-import { useDashboardStats } from '@/hooks/use-dashboard';
+import { RecentActivityPanel } from '@/components/dashboard/recent-activity-panel';
+import { useDashboardStats, useRecentActivity } from '@/hooks/use-dashboard';
 import type { PatientConditionStatus } from '@/types';
-
-const DashboardCharts = dynamic(
-  () =>
-    import('@/components/dashboard/dashboard-charts').then(
-      (mod) => mod.DashboardCharts
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <Card className="w-full">
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
-          <div className="space-y-1.5">
-            <Skeleton className="h-5 w-48" />
-            <Skeleton className="h-3.5 w-64" />
-          </div>
-          <Skeleton className="h-9 w-72 rounded-full" />
-        </CardHeader>
-        <CardContent className="pt-2">
-          <Skeleton className="h-72 w-full rounded-xl" />
-        </CardContent>
-      </Card>
-    ),
-  }
-);
 
 const SPECIALIZATION_FILTERS = [
   { label: 'All', icon: Activity },
@@ -77,9 +53,30 @@ function statusBadgeVariant(status: PatientConditionStatus) {
 export default function DashboardPage() {
   const [specialization, setSpecialization] = React.useState('All');
 
-  const { data, isLoading, isError, refetch } = useDashboardStats({
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useDashboardStats({
     specialization,
   });
+
+  const {
+    data: recentActivity,
+    isLoading: recentLoading,
+    isError: recentError,
+    error: recentErrorObj,
+    refetch: refetchRecent,
+  } = useRecentActivity({
+    specialization,
+    limit: 6,
+  });
+
+  const recentDoctors = recentActivity?.recentDoctors ?? [];
+  const recentPatients = recentActivity?.recentPatients ?? [];
+  const recentTimeline = recentActivity?.timeline ?? [];
 
   return (
     <AppShell
@@ -121,8 +118,15 @@ export default function DashboardPage() {
       {isError ? (
         <ErrorState
           title="Could not load clinical metrics"
-          message="There was a problem retrieving dashboard statistics."
-          onRetry={() => refetch()}
+          message={
+            error instanceof Error
+              ? error.message
+              : 'There was a problem retrieving dashboard statistics.'
+          }
+          onRetry={() => {
+            void refetch();
+            void refetchRecent();
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -196,7 +200,7 @@ export default function DashboardPage() {
                       +{data?.newPatients ?? 0}
                     </p>
                     <p className="mt-1 text-xs text-[#64748B]">
-                      Admitted in last 7 days
+                      Admitted in last 30 days
                     </p>
                   </div>
                 )}
@@ -254,18 +258,31 @@ export default function DashboardPage() {
                   </Link>
                 </CardHeader>
                 <CardContent className="divide-y divide-[#E5E7EB] pt-0">
-                  {isLoading ? (
+                  {recentLoading ? (
                     <div className="space-y-3 py-2">
                       {Array.from({ length: 4 }).map((_, i) => (
                         <Skeleton key={i} className="h-12 w-full rounded-xl" />
                       ))}
                     </div>
-                  ) : (data?.recentDoctors ?? []).length === 0 ? (
+                  ) : recentError ? (
+                    <div className="py-6 text-center">
+                      <p className="text-xs font-medium text-red-600">
+                        Failed to load recent doctors.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => refetchRecent()}
+                        className="mt-2 text-xs font-semibold text-[#1D56DB] hover:underline cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : recentDoctors.length === 0 ? (
                     <p className="py-8 text-center text-sm text-[#64748B]">
                       No doctors match the current specialization filter.
                     </p>
                   ) : (
-                    (data?.recentDoctors ?? []).map((doc) => (
+                    recentDoctors.map((doc) => (
                       <Link
                         key={doc.id}
                         href={`/doctors/${doc.id}`}
@@ -319,18 +336,31 @@ export default function DashboardPage() {
                   </Link>
                 </CardHeader>
                 <CardContent className="divide-y divide-[#E5E7EB] pt-0">
-                  {isLoading ? (
+                  {recentLoading ? (
                     <div className="space-y-3 py-2">
                       {Array.from({ length: 4 }).map((_, i) => (
                         <Skeleton key={i} className="h-12 w-full rounded-xl" />
                       ))}
                     </div>
-                  ) : (data?.recentPatients ?? []).length === 0 ? (
+                  ) : recentError ? (
+                    <div className="py-6 text-center">
+                      <p className="text-xs font-medium text-red-600">
+                        Failed to load recent patients.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => refetchRecent()}
+                        className="mt-2 text-xs font-semibold text-[#1D56DB] hover:underline cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : recentPatients.length === 0 ? (
                     <p className="py-8 text-center text-sm text-[#64748B]">
                       No patients match the selected date or specialty filter.
                     </p>
                   ) : (
-                    (data?.recentPatients ?? []).map((patient) => (
+                    recentPatients.map((patient) => (
                       <div
                         key={patient.id}
                         className="flex items-center justify-between gap-3 py-3"
@@ -349,7 +379,7 @@ export default function DashboardPage() {
                             {patient.status}
                           </Badge>
                           <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                            {patient.visitDate}
+                            {patient.visitDate || '—'}
                           </span>
                         </div>
                       </div>
@@ -360,12 +390,22 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Right Contextual Schedule & Tracker Panel */}
+          {/* Right Contextual Recent Clinical Activity Panel */}
           <div className="xl:col-span-4">
-            <SchedulePanel
-              scheduleByDay={data?.scheduleByDay ?? {}}
-              recoveryRate={data?.recoveryRate ?? 84}
-              totalPatients={data?.totalPatients ?? 15}
+            <RecentActivityPanel
+              timeline={recentTimeline}
+              isLoading={recentLoading}
+              isError={recentError}
+              errorMessage={
+                recentErrorObj instanceof Error
+                  ? recentErrorObj.message
+                  : undefined
+              }
+              onRetry={() => void refetchRecent()}
+              recoveryRate={data?.recoveryRate ?? 0}
+              totalPatients={data?.totalPatients ?? 0}
+              totalDoctors={data?.totalDoctors ?? 0}
+              criticalCases={data?.criticalCases ?? 0}
             />
           </div>
         </div>

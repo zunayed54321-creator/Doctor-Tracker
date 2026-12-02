@@ -7,8 +7,21 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-only-ephemeral-secret-32-chars-min';
 process.env.CLIENT_URL = 'http://localhost:3000';
 
+import crypto from 'crypto';
+import express from 'express';
 import { app } from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/db';
+import {
+  parseAllowedOrigins,
+  parseAllowInitialSetup,
+  resolveJwtExpiresIn,
+  validateProductionJwtSecret,
+  validateProductionMongoUri,
+} from '../src/config/env';
+import {
+  errorHandler,
+  sanitizeErrorMessage,
+} from '../src/middleware/error.middleware';
 import { Admin } from '../src/models/admin.model';
 import { Doctor } from '../src/models/doctor.model';
 import { Patient } from '../src/models/patient.model';
@@ -425,6 +438,26 @@ describe('Doctor Tracker REST API', () => {
       expect(recentRes.body.data.recentDoctors).toHaveLength(2);
       expect(recentRes.body.data.recentPatients).toHaveLength(3);
       expect(recentRes.body.data.timeline.length).toBeGreaterThanOrEqual(5);
+
+      const recentAlice = recentRes.body.data.recentDoctors.find(
+        (doc: { id: string }) => doc.id === d1Id
+      );
+      expect(recentAlice?.patientCount).toBe(2);
+
+      const firstRecentPatient = recentRes.body.data.recentPatients[0];
+      expect(typeof firstRecentPatient.doctorId).toBe('string');
+      expect(firstRecentPatient.doctor).toMatchObject({
+        id: expect.any(String),
+        name: expect.any(String),
+        specialization: expect.any(String),
+      });
+      expect(recentRes.body.data.timeline[0]).toMatchObject({
+        type: expect.stringMatching(/^(doctor|patient)$/),
+        id: expect.any(String),
+        title: expect.any(String),
+        subtitle: expect.any(String),
+        status: expect.any(String),
+      });
     });
   });
 
@@ -447,6 +480,173 @@ describe('Doctor Tracker REST API', () => {
         });
       expect(injectionLogin.status).toBe(400);
       expect(injectionLogin.body.success).toBe(false);
+    });
+  });
+
+  describe('Priority 1 Security Hardening', () => {
+    it('enforces production JWT_SECRET minimum length and rejects placeholders', () => {
+      expect(() => validateProductionJwtSecret('')).toThrow(/must be set/i);
+      expect(() => validateProductionJwtSecret('short-secret-123')).toThrow(
+        /at least 32 characters/i
+      );
+      expect(() =>
+        validateProductionJwtSecret('YOUR_GENERATED_RANDOM_SECRET_VALUE_12345')
+      ).toThrow(/placeholder/i);
+      expect(() =>
+        validateProductionJwtSecret('changeme-production-jwt-secret-1234567890')
+      ).toThrow(/placeholder/i);
+      expect(() => validateProductionJwtSecret('a'.repeat(48))).toThrow(
+        /repeated character/i
+      );
+
+      const strongSecret = crypto.randomBytes(32).toString('hex');
+      expect(() => validateProductionJwtSecret(strongSecret)).not.toThrow();
+    });
+
+    it('sanitizes MongoDB URIs, credentials, and tokens in unhandled error responses', async () => {
+      const sampleJwt =
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NSJ9.signaturePart123';
+      const rawMessage = `Connection failed for mongodb+srv://dbuser:SuperSecretPass99@cluster0.example.mongodb.net/doctor_tracker with Bearer ${sampleJwt}, Bearer opaqueToken98765 and password=TopSecretValue`;
+
+      const sanitized = sanitizeErrorMessage(rawMessage);
+      expect(sanitized).not.toContain('SuperSecretPass99');
+      expect(sanitized).not.toContain(sampleJwt);
+      expect(sanitized).not.toContain('opaqueToken98765');
+      expect(sanitized).not.toContain('TopSecretValue');
+      expect(sanitized).toContain('<redacted>@');
+      expect(sanitized).toContain('Bearer <redacted-jwt>');
+      expect(sanitized).toContain('Bearer <redacted>');
+
+      const miniApp = express();
+      miniApp.get('/boom', (_req, _res, next) => {
+        next(new Error(rawMessage));
+      });
+      miniApp.use(errorHandler);
+
+      const res = await request(miniApp).get('/boom');
+      expect(res.status).toBe(500);
+      expect(res.body.success).toBe(false);
+      expect(Array.isArray(res.body.errors)).toBe(true);
+      expect(res.body.message).not.toContain('SuperSecretPass99');
+      expect(res.body.message).not.toContain(sampleJwt);
+      expect(res.body.message).not.toContain('opaqueToken98765');
+      expect(res.body.message).not.toContain('TopSecretValue');
+    });
+
+    it('prevents concurrent POST /api/auth/setup requests from creating multiple admins', async () => {
+      const concurrentRequests = Array.from({ length: 5 }, (_, idx) =>
+        request(app)
+          .post('/api/auth/setup')
+          .set('X-Forwarded-For', `10.0.1.${idx + 1}`)
+          .send({
+            name: `Concurrent Admin ${idx + 1}`,
+            email: `concurrent-admin-${idx + 1}@clinic.test`,
+            password: 'StrongPassword123!',
+          })
+      );
+
+      const responses = await Promise.all(concurrentRequests);
+      const created = responses.filter((res) => res.status === 201);
+      const blocked = responses.filter((res) => res.status === 409);
+
+      expect(created).toHaveLength(1);
+      expect(blocked).toHaveLength(4);
+      expect(await Admin.countDocuments()).toBe(1);
+    });
+
+    it('gates POST /api/auth/setup when disabled while preserving login', async () => {
+      expect(parseAllowInitialSetup(undefined, 'production')).toBe(false);
+      expect(parseAllowInitialSetup('false', 'development')).toBe(false);
+      expect(parseAllowInitialSetup('true', 'production')).toBe(true);
+
+      const previousValue = process.env.ALLOW_INITIAL_SETUP;
+      try {
+        process.env.ALLOW_INITIAL_SETUP = 'false';
+
+        const disabledRes = await request(app)
+          .post('/api/auth/setup')
+          .set('X-Forwarded-For', '10.0.2.1')
+          .send({
+            name: 'Blocked Admin',
+            email: 'blocked@clinic.test',
+            password: 'StrongPassword123!',
+          });
+        expect(disabledRes.status).toBe(403);
+        expect(disabledRes.body.success).toBe(false);
+        expect(await Admin.countDocuments()).toBe(0);
+
+        // Temporarily enable to create an admin, then disable again and verify login works
+        process.env.ALLOW_INITIAL_SETUP = 'true';
+        const setupRes = await request(app)
+          .post('/api/auth/setup')
+          .set('X-Forwarded-For', '10.0.2.2')
+          .send({
+            name: 'Primary Admin',
+            email: 'primary@clinic.test',
+            password: 'StrongPassword123!',
+          });
+        expect(setupRes.status).toBe(201);
+
+        process.env.ALLOW_INITIAL_SETUP = 'false';
+        const loginRes = await request(app)
+          .post('/api/auth/login')
+          .set('X-Forwarded-For', '10.0.2.3')
+          .send({
+            email: 'primary@clinic.test',
+            password: 'StrongPassword123!',
+          });
+        expect(loginRes.status).toBe(200);
+        expect(loginRes.body.data.token).toBeTruthy();
+      } finally {
+        if (previousValue === undefined) {
+          delete process.env.ALLOW_INITIAL_SETUP;
+        } else {
+          process.env.ALLOW_INITIAL_SETUP = previousValue;
+        }
+      }
+    });
+
+    it('normalizes empty defaults, rejects wildcard CORS origins, and enforces TLS on production MongoDB URIs', () => {
+      expect(resolveJwtExpiresIn('')).toBe('7d');
+      expect(resolveJwtExpiresIn('   ')).toBe('7d');
+      expect(resolveJwtExpiresIn('12h')).toBe('12h');
+
+      expect(parseAllowedOrigins('', 'development')).toEqual([
+        'http://localhost:3000',
+      ]);
+      expect(
+        parseAllowedOrigins(
+          'https://medtrack.vercel.app/, https://admin.medtrack.com/',
+          'production'
+        )
+      ).toEqual(['https://medtrack.vercel.app', 'https://admin.medtrack.com']);
+      expect(() => parseAllowedOrigins('', 'production')).toThrow(/CLIENT_URL/i);
+      expect(() => parseAllowedOrigins('*', 'production')).toThrow(/wildcard/i);
+      expect(() =>
+        parseAllowedOrigins('https://*.vercel.app', 'production')
+      ).toThrow(/wildcard/i);
+
+      expect(() =>
+        validateProductionMongoUri(
+          'mongodb+srv://user:pass@cluster0.example.mongodb.net/doctor_tracker'
+        )
+      ).not.toThrow();
+      expect(() =>
+        validateProductionMongoUri(
+          'mongodb://user:pass@db.example.com:27017/doctor_tracker?tls=true'
+        )
+      ).not.toThrow();
+      expect(() => validateProductionMongoUri('')).toThrow(/must be set/i);
+      expect(() =>
+        validateProductionMongoUri(
+          'mongodb://user:pass@db.example.com:27017/doctor_tracker'
+        )
+      ).toThrow(/TLS/i);
+      expect(() =>
+        validateProductionMongoUri(
+          'mongodb+srv://user:pass@cluster0.example.mongodb.net/doctor_tracker?tls=false'
+        )
+      ).toThrow(/cannot disable TLS/i);
     });
   });
 });

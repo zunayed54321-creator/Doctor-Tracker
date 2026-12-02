@@ -44,8 +44,8 @@ export function DeletePatientDialog({
             Are you sure you want to delete{' '}
             <span className="font-semibold text-[#0F172A]">
               {patient?.name}
-            </span>{' '}
-            ({patient?.medicalRecordNumber})? This action cannot be undone.
+            </span>
+            ? This action cannot be undone.
           </DialogDescription>
         </DialogHeader>
 

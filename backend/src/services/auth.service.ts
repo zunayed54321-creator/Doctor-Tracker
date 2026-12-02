@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt, { JwtPayload, SignOptions } from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { env } from '../config/env';
 import { hashToken } from '../middleware/auth.middleware';
 import { Admin, IAdmin } from '../models/admin.model';
@@ -8,6 +9,59 @@ import { AuthenticatedAdmin } from '../types';
 import { ApiError } from '../utils/apiError';
 
 const BCRYPT_SALT_ROUNDS = 12;
+const INITIAL_ADMIN_LOCK_ID = 'initial_admin_setup';
+const INITIAL_ADMIN_LOCK_COLLECTION = 'setup_locks';
+const STALE_LOCK_MS = 30_000;
+
+interface SetupLockDoc {
+  _id: string;
+  createdAt: Date;
+}
+
+function isMongoDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 11000
+  );
+}
+
+async function acquireInitialAdminSetupLock(): Promise<boolean> {
+  const lockCollection = mongoose.connection.collection<SetupLockDoc>(
+    INITIAL_ADMIN_LOCK_COLLECTION
+  );
+
+  // Clean up an orphaned lock left by a crashed process before claiming it.
+  await lockCollection.deleteOne({
+    _id: INITIAL_ADMIN_LOCK_ID,
+    createdAt: { $lt: new Date(Date.now() - STALE_LOCK_MS) },
+  });
+
+  try {
+    await lockCollection.insertOne({
+      _id: INITIAL_ADMIN_LOCK_ID,
+      createdAt: new Date(),
+    });
+    return true;
+  } catch (error) {
+    if (isMongoDuplicateKeyError(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function releaseInitialAdminSetupLock(): Promise<void> {
+  try {
+    const lockCollection = mongoose.connection.collection<SetupLockDoc>(
+      INITIAL_ADMIN_LOCK_COLLECTION
+    );
+    await lockCollection.deleteOne({ _id: INITIAL_ADMIN_LOCK_ID });
+  } catch {
+    // Ignore cleanup errors so original errors are preserved.
+  }
+}
 
 function toAdminDto(admin: IAdmin): AuthenticatedAdmin {
   return {
@@ -38,26 +92,37 @@ export async function setupInitialAdmin(input: {
   email: string;
   password: string;
 }): Promise<{ token: string; user: AuthenticatedAdmin }> {
-  const existingCount = await Admin.countDocuments();
-  if (existingCount > 0) {
+  const lockAcquired = await acquireInitialAdminSetupLock();
+  if (!lockAcquired) {
     throw ApiError.conflict(
-      'Initial admin setup has already been completed. Please sign in.'
+      'Initial admin setup has already been completed or is currently in progress. Please sign in.'
     );
   }
 
-  const passwordHash = await bcrypt.hash(input.password, BCRYPT_SALT_ROUNDS);
-  const admin = await Admin.create({
-    name: input.name,
-    email: input.email.toLowerCase(),
-    passwordHash,
-    role: 'admin',
-  });
+  try {
+    const existingCount = await Admin.countDocuments();
+    if (existingCount > 0) {
+      throw ApiError.conflict(
+        'Initial admin setup has already been completed. Please sign in.'
+      );
+    }
 
-  const token = signAccessToken(admin);
-  return {
-    token,
-    user: toAdminDto(admin),
-  };
+    const passwordHash = await bcrypt.hash(input.password, BCRYPT_SALT_ROUNDS);
+    const admin = await Admin.create({
+      name: input.name,
+      email: input.email.toLowerCase(),
+      passwordHash,
+      role: 'admin',
+    });
+
+    const token = signAccessToken(admin);
+    return {
+      token,
+      user: toAdminDto(admin),
+    };
+  } finally {
+    await releaseInitialAdminSetupLock();
+  }
 }
 
 export async function seedAdminFromEnvIfConfigured(): Promise<void> {
@@ -65,21 +130,32 @@ export async function seedAdminFromEnvIfConfigured(): Promise<void> {
     return;
   }
 
-  const existingCount = await Admin.countDocuments();
-  if (existingCount > 0) {
+  const lockAcquired = await acquireInitialAdminSetupLock();
+  if (!lockAcquired) {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(env.adminPassword, BCRYPT_SALT_ROUNDS);
-  await Admin.create({
-    name: env.adminName || 'System Admin',
-    email: env.adminEmail.toLowerCase(),
-    passwordHash,
-    role: 'admin',
-  });
+  try {
+    const existingCount = await Admin.countDocuments();
+    if (existingCount > 0) {
+      return;
+    }
 
-  if (env.nodeEnv !== 'test') {
-    console.info(`Initial admin account provisioned for ${env.adminEmail.toLowerCase()}`);
+    const passwordHash = await bcrypt.hash(env.adminPassword, BCRYPT_SALT_ROUNDS);
+    await Admin.create({
+      name: env.adminName || 'System Admin',
+      email: env.adminEmail.toLowerCase(),
+      passwordHash,
+      role: 'admin',
+    });
+
+    if (env.nodeEnv !== 'test') {
+      console.info(
+        `Initial admin account provisioned for ${env.adminEmail.toLowerCase()}`
+      );
+    }
+  } finally {
+    await releaseInitialAdminSetupLock();
   }
 }
 

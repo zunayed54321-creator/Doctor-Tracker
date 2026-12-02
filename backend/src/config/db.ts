@@ -1,19 +1,29 @@
 import mongoose from 'mongoose';
 import { env } from './env';
 
-export async function connectDatabase(uriOverride?: string): Promise<typeof mongoose> {
-  const uri = uriOverride || env.mongodbUri;
+export const DATABASE_NAME = 'doctor_tracker';
 
-  if (!uri) {
-    throw new Error(
-      'MONGODB_URI is not configured. Please provide a valid MongoDB connection string in .env.'
-    );
+let connectionListenersRegistered = false;
+
+export function sanitizeMongoErrorMessage(message: string): string {
+  return message.replace(
+    /(mongodb(?:\+srv)?:\/\/)([^/\s@]+)@/gi,
+    '$1<redacted>@'
+  );
+}
+
+function registerConnectionListeners(): void {
+  if (connectionListenersRegistered) {
+    return;
   }
 
-  mongoose.set('strictQuery', true);
+  connectionListenersRegistered = true;
 
   mongoose.connection.on('error', (err) => {
-    console.error('MongoDB connection error:', err.message);
+    const safeMessage = sanitizeMongoErrorMessage(
+      err instanceof Error ? err.message : String(err)
+    );
+    console.error('MongoDB connection error:', safeMessage);
   });
 
   mongoose.connection.on('disconnected', () => {
@@ -21,17 +31,40 @@ export async function connectDatabase(uriOverride?: string): Promise<typeof mong
       console.warn('MongoDB disconnected.');
     }
   });
+}
 
-  const connection = await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 10000,
-    maxPoolSize: 10,
-  });
+export async function connectDatabase(uriOverride?: string): Promise<typeof mongoose> {
+  const uri = uriOverride || env.mongodbUri;
 
-  if (env.nodeEnv !== 'test') {
-    console.info(`MongoDB connected: ${connection.connection.host}/${connection.connection.name}`);
+  if (!uri) {
+    throw new Error(
+      'MONGODB_URI is not configured. Please provide a valid MongoDB Atlas connection string in backend/.env.'
+    );
   }
 
-  return connection;
+  mongoose.set('strictQuery', true);
+  registerConnectionListeners();
+
+  try {
+    const connection = await mongoose.connect(uri, {
+      dbName: DATABASE_NAME,
+      serverSelectionTimeoutMS: 10000,
+      maxPoolSize: 10,
+    });
+
+    if (env.nodeEnv !== 'test') {
+      console.info(
+        `MongoDB connected successfully (database: ${connection.connection.name}, host: ${connection.connection.host})`
+      );
+    }
+
+    return connection;
+  } catch (error) {
+    const safeMessage = sanitizeMongoErrorMessage(
+      error instanceof Error ? error.message : String(error)
+    );
+    throw new Error(`MongoDB connection failed: ${safeMessage}`);
+  }
 }
 
 export async function disconnectDatabase(): Promise<void> {

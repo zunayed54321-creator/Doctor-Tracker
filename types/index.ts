@@ -1,20 +1,24 @@
-export type DoctorStatus = 'Available Now' | 'In Consultation' | 'On Rounds' | 'Off Duty';
+export type DoctorStatus =
+  | 'Available Now'
+  | 'In Consultation'
+  | 'On Rounds'
+  | 'Off Duty';
 
 export interface Doctor {
   id: string;
   name: string;
   specialization: string;
   hospital: string;
-  hospitalAddress: string;
+  hospitalAddress?: string;
   phone: string;
   email: string;
   avatarUrl?: string;
   coverUrl?: string;
-  consultationHours: string;
-  licenseNumber: string;
+  consultationHours?: string;
+  licenseNumber?: string;
   verified: boolean;
   status: DoctorStatus;
-  bio: string;
+  bio?: string;
   tags: string[];
   patientCount: number;
   createdAt: string; // ISO date string
@@ -29,8 +33,10 @@ export interface CreateDoctorDto {
   email: string;
   hospitalAddress?: string;
   consultationHours?: string;
+  licenseNumber?: string;
   bio?: string;
   status?: DoctorStatus;
+  tags?: string[];
 }
 
 export type UpdateDoctorDto = Partial<CreateDoctorDto>;
@@ -44,32 +50,34 @@ export type PatientConditionStatus =
 
 export interface Patient {
   id: string;
-  medicalRecordNumber: string;
   name: string;
-  age: number;
-  gender: 'Male' | 'Female' | 'Other';
+  age?: number;
+  gender?: 'Male' | 'Female' | 'Other';
   phone: string;
-  email: string;
+  contact: string;
+  email?: string;
   condition: string;
   status: PatientConditionStatus;
   assignedDoctorId: string | null;
   assignedDoctorName?: string;
   assignedDoctorSpecialization?: string;
-  visitDate: string; // YYYY-MM-DD
+  assignedDoctorHospital?: string;
+  visitDate?: string; // YYYY-MM-DD
   createdAt: string; // ISO date string
+  updatedAt?: string;
   notes?: string;
 }
 
 export interface CreatePatientDto {
   name: string;
-  age: number;
-  gender: 'Male' | 'Female' | 'Other';
+  age?: number;
+  gender?: 'Male' | 'Female' | 'Other';
   phone: string;
-  email: string;
+  email?: string;
   condition: string;
   status: PatientConditionStatus;
   assignedDoctorId: string | null;
-  visitDate: string;
+  visitDate?: string;
   notes?: string;
 }
 
@@ -80,6 +88,8 @@ export interface PaginationMeta {
   limit: number;
   total: number;
   totalPages: number;
+  hasNextPage?: boolean;
+  hasPrevPage?: boolean;
 }
 
 export interface PaginatedResponse<T> {
@@ -108,8 +118,11 @@ export interface PatientQueryParams {
 }
 
 export interface MonthlyPatientStat {
+  year?: number;
+  monthNumber?: number;
   month: string;
   newPatients: number;
+  totalPatients?: number;
   activeCases: number;
   discharged: number;
 }
@@ -119,21 +132,23 @@ export interface PatientsPerDoctorStat {
   doctorName: string;
   shortName: string;
   specialization: string;
+  hospital?: string;
   patientCount: number;
 }
 
-export interface ScheduleSlot {
+export interface ClinicalActivityItem {
+  type: 'doctor' | 'patient';
   id: string;
-  dayKey: string; // YYYY-MM-DD
-  time: string;
   title: string;
   subtitle: string;
-  doctorId: string;
-  doctorName: string;
-  doctorAvatar?: string;
-  patientCount: number;
-  completed: boolean;
-  featured?: boolean;
+  status?: string;
+  createdAt: string;
+}
+
+export interface RecentActivityData {
+  recentDoctors: Doctor[];
+  recentPatients: Patient[];
+  timeline: ClinicalActivityItem[];
 }
 
 export interface DashboardStats {
@@ -142,12 +157,14 @@ export interface DashboardStats {
   totalPatients: number;
   newPatients: number;
   criticalCases: number;
+  dischargedCases?: number;
+  averagePatientsPerDoctor?: number;
   recoveryRate: number;
   monthlyStats: MonthlyPatientStat[];
   patientsPerDoctor: PatientsPerDoctorStat[];
   recentDoctors: Doctor[];
   recentPatients: Patient[];
-  scheduleByDay: Record<string, ScheduleSlot[]>;
+  recentTimeline: ClinicalActivityItem[];
 }
 
 export interface AuthUser {
@@ -166,13 +183,4 @@ export interface LoginCredentials {
 export interface AuthResponse {
   token: string;
   user: AuthUser;
-}
-
-export interface NotificationItem {
-  id: string;
-  title: string;
-  description: string;
-  timestamp: string;
-  read: boolean;
-  href?: string;
 }

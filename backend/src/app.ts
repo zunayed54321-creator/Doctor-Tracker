@@ -8,6 +8,7 @@ import { apiRateLimiter } from './middleware/rateLimit.middleware';
 import { sanitizeInputs } from './middleware/sanitize.middleware';
 import apiRoutes from './routes';
 import { sendSuccess } from './utils/apiResponse';
+import { ApiError } from './utils/apiError';
 
 export function createApp(): Application {
   const app = express();
@@ -29,7 +30,7 @@ export function createApp(): Application {
           callback(null, true);
           return;
         }
-        callback(new Error(`Origin ${origin} is not allowed by CORS`));
+        callback(ApiError.forbidden('Origin is not allowed by CORS'));
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

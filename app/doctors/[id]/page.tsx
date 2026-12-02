@@ -97,7 +97,8 @@ export default function DoctorDetailPage() {
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.condition.toLowerCase().includes(q) ||
-        p.medicalRecordNumber.toLowerCase().includes(q)
+        p.phone.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q)
     );
   }, [patients, patientSearch]);
 
@@ -287,31 +288,35 @@ export default function DoctorDetailPage() {
                     </p>
                   </div>
 
-                  <p className="text-sm leading-relaxed text-[#475569]">
-                    {doctor.bio}
-                  </p>
+                  {doctor.bio && (
+                    <p className="text-sm leading-relaxed text-[#475569]">
+                      {doctor.bio}
+                    </p>
+                  )}
 
                   {/* Interactive Specialization Tags (Dark Active Pill + Light Outline Pills) */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {doctor.tags.map((tag, idx) => {
-                      const isActive =
-                        activeTag === tag || (activeTag === null && idx === 0);
-                      return (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => setActiveTag(tag)}
-                          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                            isActive
-                              ? 'bg-[#1E2022] text-white'
-                              : 'border border-[#E5E7EB] bg-white text-slate-700 hover:bg-[#F4F5F7]'
-                          }`}
-                        >
-                          {tag}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {doctor.tags.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {doctor.tags.map((tag, idx) => {
+                        const isActive =
+                          activeTag === tag || (activeTag === null && idx === 0);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => setActiveTag(tag)}
+                            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-[#1E2022] text-white'
+                                : 'border border-[#E5E7EB] bg-white text-slate-700 hover:bg-[#F4F5F7]'
+                            }`}
+                          >
+                            {tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {/* Quick Contact Action Strip */}
                   <div className="grid grid-cols-2 gap-2.5 pt-2 sm:grid-cols-4">
@@ -356,9 +361,11 @@ export default function DoctorDetailPage() {
                       <p className="text-xs font-semibold text-[#0F172A]">
                         {doctor.hospital}
                       </p>
-                      <p className="text-xs text-[#64748B]">
-                        {doctor.hospitalAddress}
-                      </p>
+                      {doctor.hospitalAddress && (
+                        <p className="text-xs text-[#64748B]">
+                          {doctor.hospitalAddress}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-start gap-3.5 py-3.5">
@@ -368,7 +375,7 @@ export default function DoctorDetailPage() {
                         Consultation Hours
                       </p>
                       <p className="text-xs text-[#64748B]">
-                        {doctor.consultationHours}
+                        {doctor.consultationHours || 'Not specified'}
                       </p>
                     </div>
                   </div>
@@ -384,17 +391,19 @@ export default function DoctorDetailPage() {
                       {doctor.email}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3.5 py-3.5">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <p className="text-xs font-semibold text-[#0F172A]">
-                        Verified Medical License
-                      </p>
-                      <p className="font-mono text-[11px] text-[#1D56DB]">
-                        {doctor.licenseNumber}
-                      </p>
+                  {doctor.licenseNumber && (
+                    <div className="flex items-center gap-3.5 py-3.5">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <div>
+                        <p className="text-xs font-semibold text-[#0F172A]">
+                          Verified Medical License
+                        </p>
+                        <p className="font-mono text-[11px] text-[#1D56DB]">
+                          {doctor.licenseNumber}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
 
@@ -487,10 +496,18 @@ export default function DoctorDetailPage() {
                             <p className="font-semibold text-[#0F172A]">
                               {patient.name}
                             </p>
-                            <p className="font-mono text-[11px] text-[#64748B]">
-                              {patient.medicalRecordNumber} · {patient.age} yrs ·{' '}
-                              {patient.gender}
-                            </p>
+                            {(patient.age !== undefined || patient.gender) && (
+                              <p className="text-[11px] text-[#64748B]">
+                                {[
+                                  patient.age !== undefined
+                                    ? `${patient.age} yrs`
+                                    : null,
+                                  patient.gender,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </p>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="font-medium text-slate-700">
@@ -502,10 +519,10 @@ export default function DoctorDetailPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="font-mono text-xs text-[#64748B] tabular-nums">
-                          {patient.visitDate}
+                          {patient.visitDate || '—'}
                         </TableCell>
                         <TableCell className="text-xs text-[#64748B] tabular-nums">
-                          {patient.phone}
+                          {patient.phone || '—'}
                         </TableCell>
                         <TableCell className="text-right">
                           <Button

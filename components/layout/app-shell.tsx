@@ -34,17 +34,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ImageWithFallback } from '@/components/shared/image-with-fallback';
-import { DemoModeBanner } from '@/components/shared/state-views';
 import { DoctorFormDialog } from '@/components/doctors/doctor-form-dialog';
 import { PatientFormDialog } from '@/components/patients/patient-form-dialog';
+import { ImageWithFallback } from '@/components/shared/image-with-fallback';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
+import { useRecentActivity } from '@/hooks/use-dashboard';
 import { doctorsService } from '@/services/doctors.service';
 import { patientsService } from '@/services/patients.service';
-import { INITIAL_DEMO_NOTIFICATIONS } from '@/lib/demo-data';
-import { API_BASE_URL } from '@/lib/api-client';
-import type { NotificationItem } from '@/types';
 
 export interface BreadcrumbItem {
   label: string;
@@ -76,7 +73,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isDemoMode, logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = React.useState(false);
@@ -84,8 +81,8 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [debouncedQuery, setDebouncedQuery] = React.useState('');
   const searchContainerRef = React.useRef<HTMLDivElement>(null);
-  const [notifications, setNotifications] = React.useState<NotificationItem[]>(
-    INITIAL_DEMO_NOTIFICATIONS
+  const [seenAlertIds, setSeenAlertIds] = React.useState<Set<string>>(
+    () => new Set()
   );
 
   // Quick-add modal triggers
@@ -93,7 +90,11 @@ export function AppShell({
   const [doctorModalOpen, setDoctorModalOpen] = React.useState(false);
   const [patientModalOpen, setPatientModalOpen] = React.useState(false);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const { data: recentActivityResp } = useRecentActivity({ limit: 4 });
+  const recentAlerts = recentActivityResp?.timeline ?? [];
+  const unreadCount = recentAlerts.filter(
+    (item) => !seenAlertIds.has(`${item.type}-${item.id}`)
+  ).length;
 
   const isDoctorsRoute = pathname === '/doctors';
   const isPatientsRoute = pathname === '/patients';
@@ -197,11 +198,13 @@ export function AppShell({
   const searchPlaceholder = isDoctorsRoute
     ? 'Search doctors...'
     : isPatientsRoute
-      ? 'Search patient name or ID...'
+      ? 'Search patient name or condition...'
       : 'Search doctors or patients...';
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setSeenAlertIds(
+      new Set(recentAlerts.map((item) => `${item.type}-${item.id}`))
+    );
   };
 
   return (
@@ -447,10 +450,7 @@ export function AppShell({
                                           {doc.name}
                                         </p>
                                         <p className="truncate text-[11px] text-[#64748B]">
-                                          <span className="font-mono tabular-nums">
-                                            {doc.licenseNumber}
-                                          </span>{' '}
-                                          · {doc.specialization}
+                                          {doc.specialization} · {doc.hospital}
                                         </p>
                                       </div>
                                     </div>
@@ -495,7 +495,7 @@ export function AppShell({
                                     <Link
                                       key={pat.id}
                                       href={`/patients?search=${encodeURIComponent(
-                                        pat.medicalRecordNumber || pat.name
+                                        pat.name
                                       )}`}
                                       prefetch={false}
                                       onClick={() => setSearchOpen(false)}
@@ -510,10 +510,10 @@ export function AppShell({
                                             {pat.name}
                                           </p>
                                           <p className="truncate text-[11px] text-[#64748B]">
-                                            <span className="font-mono tabular-nums">
-                                              {pat.medicalRecordNumber}
-                                            </span>{' '}
-                                            · {pat.condition}
+                                            {pat.condition}
+                                            {pat.assignedDoctorName
+                                              ? ` · ${pat.assignedDoctorName}`
+                                              : ''}
                                           </p>
                                         </div>
                                       </div>
@@ -572,25 +572,41 @@ export function AppShell({
                     )}
                   </div>
                   <DropdownMenuSeparator />
-                  {notifications.map((n) => (
-                    <DropdownMenuItem
-                      key={n.id}
-                      onClick={() => n.href && router.push(n.href)}
-                      className="flex flex-col items-start gap-0.5 py-2.5"
-                    >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#0F172A]">
-                          {n.title}
-                        </span>
-                        <span className="text-[10px] text-[#64748B]">
-                          {n.timestamp}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#64748B] line-clamp-2">
-                        {n.description}
-                      </p>
-                    </DropdownMenuItem>
-                  ))}
+                  {recentAlerts.length === 0 ? (
+                    <div className="px-3 py-5 text-center text-xs text-[#64748B]">
+                      No recent clinical activity yet.
+                    </div>
+                  ) : (
+                    recentAlerts.map((item) => {
+                      const key = `${item.type}-${item.id}`;
+                      const href =
+                        item.type === 'doctor'
+                          ? `/doctors/${item.id}`
+                          : `/patients?search=${encodeURIComponent(item.title)}`;
+                      return (
+                        <DropdownMenuItem
+                          key={key}
+                          onClick={() => {
+                            setSeenAlertIds((prev) => new Set(prev).add(key));
+                            router.push(href);
+                          }}
+                          className="flex flex-col items-start gap-0.5 py-2.5"
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#0F172A] truncate">
+                              {item.title}
+                            </span>
+                            <span className="text-[10px] text-[#64748B] shrink-0">
+                              {item.type === 'doctor' ? 'Doctor' : 'Patient'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#64748B] line-clamp-2">
+                            {item.subtitle}
+                          </p>
+                        </DropdownMenuItem>
+                      );
+                    })
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -605,12 +621,12 @@ export function AppShell({
                     <ImageWithFallback
                       src={user?.avatarUrl}
                       alt={user?.name || 'Admin'}
-                      fallbackText={user?.name || 'EV'}
+                      fallbackText={user?.name || 'AD'}
                       className="h-8 w-8 shrink-0 rounded-full ring-1 ring-white/25 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
                     />
                     <span className="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:ml-2.5 group-hover:grid-cols-[1fr] group-hover:opacity-100 group-focus-visible:ml-2.5 group-focus-visible:grid-cols-[1fr] group-focus-visible:opacity-100 group-data-[state=open]:ml-2.5 group-data-[state=open]:grid-cols-[1fr] group-data-[state=open]:opacity-100">
                       <span className="overflow-hidden whitespace-nowrap max-w-[140px] truncate">
-                        {user?.name || 'Dr. Elena Vance'}
+                        {user?.name || 'Administrator'}
                       </span>
                     </span>
                   </button>
@@ -618,11 +634,13 @@ export function AppShell({
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuLabel>
                     <p className="text-xs font-semibold text-[#0F172A]">
-                      {user?.name || 'Dr. Elena Vance'}
+                      {user?.name || 'Administrator'}
                     </p>
-                    <p className="text-[11px] font-normal text-[#64748B]">
-                      {user?.email || 'admin@medtrack.clinic'}
-                    </p>
+                    {user?.email && (
+                      <p className="text-[11px] font-normal text-[#64748B]">
+                        {user.email}
+                      </p>
+                    )}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => router.push('/dashboard')}>
@@ -652,7 +670,6 @@ export function AppShell({
 
           {/* Main Content Area */}
           <main className="flex-1 px-4 py-5 pb-24 md:px-7 md:py-6 md:pb-8 space-y-5">
-            {isDemoMode && <DemoModeBanner apiUrl={API_BASE_URL} />}
             {children}
           </main>
         </div>
@@ -695,15 +712,15 @@ export function AppShell({
                 <ImageWithFallback
                   src={user?.avatarUrl}
                   alt={user?.name || 'Admin'}
-                  fallbackText={user?.name || 'EV'}
+                  fallbackText={user?.name || 'AD'}
                   className="h-11 w-11 rounded-full shrink-0"
                 />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-[#0F172A]">
-                    {user?.name || 'Dr. Elena Vance'}
+                    {user?.name || 'Administrator'}
                   </p>
                   <p className="truncate text-xs text-[#64748B]">
-                    {user?.role || 'Chief Medical Admin'}
+                    {user?.role || 'Admin'}
                   </p>
                 </div>
               </div>
@@ -843,15 +860,19 @@ export function AppShell({
         </DialogContent>
       </Dialog>
 
-      {/* Global Quick-Add Modals */}
-      <DoctorFormDialog
-        open={doctorModalOpen}
-        onOpenChange={setDoctorModalOpen}
-      />
-      <PatientFormDialog
-        open={patientModalOpen}
-        onOpenChange={setPatientModalOpen}
-      />
+      {/* Global Quick-Add Modals (lazy-mounted on demand) */}
+      {doctorModalOpen && (
+        <DoctorFormDialog
+          open={doctorModalOpen}
+          onOpenChange={setDoctorModalOpen}
+        />
+      )}
+      {patientModalOpen && (
+        <PatientFormDialog
+          open={patientModalOpen}
+          onOpenChange={setPatientModalOpen}
+        />
+      )}
     </div>
   );
 }

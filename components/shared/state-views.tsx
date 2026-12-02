@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Inbox, RefreshCw, Database } from 'lucide-react';
+import { AlertCircle, Inbox, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -82,26 +82,6 @@ export function ErrorState({
           Retry Request
         </Button>
       )}
-    </div>
-  );
-}
-
-export function DemoModeBanner({ apiUrl }: { apiUrl?: string }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200/80 bg-blue-50/70 px-4 py-2.5 text-xs text-slate-700">
-      <div className="flex items-center gap-2">
-        <Database className="h-3.5 w-3.5 text-[#1D56DB] shrink-0" />
-        <span>
-          <strong className="font-semibold text-[#0F172A]">
-            Demo Preview Mode
-          </strong>{' '}
-          — Displaying isolated session demo data. Configure{' '}
-          <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#1D56DB] border border-blue-100">
-            NEXT_PUBLIC_API_URL
-          </code>{' '}
-          {apiUrl ? `(currently ${apiUrl})` : ''} to connect your Node.js + Express + MongoDB API.
-        </span>
-      </div>
     </div>
   );
 }
