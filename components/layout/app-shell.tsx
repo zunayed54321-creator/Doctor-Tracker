@@ -34,8 +34,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { DoctorFormDialog } from '@/components/doctors/doctor-form-dialog';
-import { PatientFormDialog } from '@/components/patients/patient-form-dialog';
 import { ImageWithFallback } from '@/components/shared/image-with-fallback';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
@@ -63,6 +61,53 @@ const NAV_ITEMS = [
   { href: '/patients', label: 'Patients', icon: Users },
 ];
 
+function buildMobileBubbleNavPath(width: number): string {
+  const safeWidth = Math.max(width, 220);
+  const height = 56;
+  const yTop = 0;
+  const yBottom = height;
+  const rPill = height / 2;
+  const xLeft = rPill;
+  const xRight = safeWidth - rPill;
+
+  const cx = safeWidth / 2;
+  const buttonRadius = 24; // 48px circular center button (h-12 w-12)
+  const buttonGap = 3; // exact 3px clearance around the center button
+  const rCutout = buttonRadius + buttonGap; // 27px cutout radius
+  const yButtonCenter = 8; // button sits at -mt-4 (-16px), center at 8px
+
+  const rCorner = 8; // exact 8px rounded corners on both sides of the button cutout
+  const yCornerCenter = yTop + rCorner; // 8px
+
+  const centerDist = rCutout + rCorner; // 35px
+  const dy = yButtonCenter - yCornerCenter; // 0px
+  const dx = Math.sqrt(Math.max(0, centerDist * centerDist - dy * dy));
+
+  const leftTopX = cx - dx;
+  const rightTopX = cx + dx;
+
+  const ratio = rCutout / centerDist;
+  const leftJoinX = cx - dx * ratio;
+  const rightJoinX = cx + dx * ratio;
+  const joinY = yButtonCenter - dy * ratio;
+
+  const cutoutLargeArc = yButtonCenter > yCornerCenter ? 1 : 0;
+  const fmt = (n: number) => Number(n.toFixed(3));
+
+  return [
+    `M ${fmt(xLeft)} ${fmt(yTop)}`,
+    `L ${fmt(leftTopX)} ${fmt(yTop)}`,
+    `A ${rCorner} ${rCorner} 0 0 1 ${fmt(leftJoinX)} ${fmt(joinY)}`,
+    `A ${rCutout} ${rCutout} 0 ${cutoutLargeArc} 0 ${fmt(rightJoinX)} ${fmt(joinY)}`,
+    `A ${rCorner} ${rCorner} 0 0 1 ${fmt(rightTopX)} ${fmt(yTop)}`,
+    `L ${fmt(xRight)} ${fmt(yTop)}`,
+    `A ${rPill} ${rPill} 0 0 1 ${fmt(xRight)} ${fmt(yBottom)}`,
+    `L ${fmt(xLeft)} ${fmt(yBottom)}`,
+    `A ${rPill} ${rPill} 0 0 1 ${fmt(xLeft)} ${fmt(yTop)}`,
+    'Z',
+  ].join(' ');
+}
+
 export function AppShell({
   title,
   breadcrumbs = [],
@@ -81,14 +126,56 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [debouncedQuery, setDebouncedQuery] = React.useState('');
   const searchContainerRef = React.useRef<HTMLDivElement>(null);
+  const mobileNavRef = React.useRef<HTMLElement>(null);
+  const [mobileNavWidth, setMobileNavWidth] = React.useState(360);
   const [seenAlertIds, setSeenAlertIds] = React.useState<Set<string>>(
     () => new Set()
   );
 
-  // Quick-add modal triggers
+  React.useEffect(() => {
+    const navEl = mobileNavRef.current;
+    if (!navEl) return;
+
+    const updateWidth = () => {
+      const measured = Number(navEl.getBoundingClientRect().width.toFixed(2));
+      if (measured > 0) {
+        setMobileNavWidth(measured);
+      }
+    };
+
+    updateWidth();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateWidth);
+      observer.observe(navEl);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, []);
+
+  const mobileBubblePath = React.useMemo(
+    () => buildMobileBubbleNavPath(mobileNavWidth),
+    [mobileNavWidth]
+  );
+
+  // Quick-add chooser state and full-page navigation helper
   const [quickAddMenuOpen, setQuickAddMenuOpen] = React.useState(false);
-  const [doctorModalOpen, setDoctorModalOpen] = React.useState(false);
-  const [patientModalOpen, setPatientModalOpen] = React.useState(false);
+
+  const navigateToCreate = React.useCallback(
+    (targetPath: '/doctors/new' | '/patients/new') => {
+      setQuickAddMenuOpen(false);
+      const returnPath =
+        pathname &&
+        pathname !== '/doctors/new' &&
+        pathname !== '/patients/new'
+          ? pathname
+          : '/dashboard';
+      router.push(`${targetPath}?returnTo=${encodeURIComponent(returnPath)}`);
+    },
+    [pathname, router]
+  );
 
   const { data: recentActivityResp } = useRecentActivity({ limit: 4 });
   const recentAlerts = recentActivityResp?.timeline ?? [];
@@ -287,7 +374,7 @@ export function AppShell({
                 <div className="mt-3.5 flex flex-col gap-2">
                   <Button
                     size="sm"
-                    onClick={() => setDoctorModalOpen(true)}
+                    onClick={() => navigateToCreate('/doctors/new')}
                     className="w-full justify-start bg-[#1D56DB] hover:bg-[#1949BC]"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -296,7 +383,7 @@ export function AppShell({
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => setPatientModalOpen(true)}
+                    onClick={() => navigateToCreate('/patients/new')}
                     className="w-full justify-start bg-white/10 text-white hover:bg-white/20"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
@@ -767,61 +854,101 @@ export function AppShell({
         </div>
       )}
 
-      {/* Mobile Floating Bottom Navigation Bar (Reference Images 1 & 2, <=15% viewport height) */}
+      {/* Mobile Floating Bottom Navigation Bar (Bubble cutout around center plus button) */}
       <nav
+        ref={mobileNavRef}
         aria-label="Mobile quick navigation"
-        className="fixed bottom-3 left-4 right-4 z-40 flex h-14 items-center justify-around rounded-full border border-[#E5E7EB] bg-white/95 px-2 shadow-lg backdrop-blur-md md:hidden"
+        className="fixed bottom-3 left-4 right-4 z-40 grid h-14 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_70px_minmax(0,1fr)_minmax(0,1fr)] items-center px-2 md:hidden"
       >
+        <svg
+          aria-hidden="true"
+          viewBox={`0 0 ${Math.max(mobileNavWidth, 220)} 56`}
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible drop-shadow-[0_10px_24px_rgba(15,23,42,0.12)]"
+        >
+          <defs>
+            <clipPath id="mobile-bubble-nav-clip">
+              <path d={mobileBubblePath} />
+            </clipPath>
+          </defs>
+          <path
+            d={mobileBubblePath}
+            clipPath="url(#mobile-bubble-nav-clip)"
+            fill="rgba(255, 255, 255, 0.96)"
+            stroke="#E5E7EB"
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+        </svg>
+
         <Link
           href="/dashboard"
-          className={`flex min-w-[48px] flex-col items-center justify-center text-[10px] font-medium ${
-            pathname === '/dashboard' ? 'text-[#0F172A]' : 'text-[#64748B]'
+          aria-label="Home"
+          className={`relative z-10 flex h-10 w-10 justify-self-center items-center justify-center rounded-full transition-all duration-150 active:scale-95 active:bg-slate-900/[0.08] active:text-[#0F172A] active:shadow-[0_3px_10px_rgba(15,23,42,0.14)] active:[&>svg]:stroke-[2.5] ${
+            pathname === '/dashboard'
+              ? 'bg-slate-900/[0.06] text-[#0F172A] shadow-[0_3px_10px_rgba(15,23,42,0.12)]'
+              : 'text-[#64748B] hover:bg-slate-900/[0.04] hover:text-[#0F172A]'
           }`}
         >
-          <LayoutDashboard className="h-4 w-4" />
-          <span className="mt-0.5">Home</span>
+          <LayoutDashboard
+            className="h-[22px] w-[22px]"
+            strokeWidth={pathname === '/dashboard' ? 2.5 : 1.85}
+          />
         </Link>
 
         <Link
           href="/doctors"
-          className={`flex min-w-[48px] flex-col items-center justify-center text-[10px] font-medium ${
+          aria-label="Doctors"
+          className={`relative z-10 flex h-10 w-10 justify-self-center items-center justify-center rounded-full transition-all duration-150 active:scale-95 active:bg-slate-900/[0.08] active:text-[#0F172A] active:shadow-[0_3px_10px_rgba(15,23,42,0.14)] active:[&>svg]:stroke-[2.5] ${
             pathname.startsWith('/doctors')
-              ? 'text-[#0F172A]'
-              : 'text-[#64748B]'
+              ? 'bg-slate-900/[0.06] text-[#0F172A] shadow-[0_3px_10px_rgba(15,23,42,0.12)]'
+              : 'text-[#64748B] hover:bg-slate-900/[0.04] hover:text-[#0F172A]'
           }`}
         >
-          <Stethoscope className="h-4 w-4" />
-          <span className="mt-0.5">Doctors</span>
+          <Stethoscope
+            className="h-[22px] w-[22px]"
+            strokeWidth={pathname.startsWith('/doctors') ? 2.5 : 1.85}
+          />
         </Link>
 
         <button
           type="button"
           onClick={() => setQuickAddMenuOpen(true)}
           aria-label="Quick add doctor or patient"
-          className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#1E2022] text-white shadow-lg ring-4 ring-white active:scale-95 transition-transform cursor-pointer"
+          className={`relative z-10 -mt-4 flex h-12 w-12 self-start justify-self-center items-center justify-center rounded-full bg-[#1E2022] text-white transition-all duration-150 active:scale-95 active:shadow-[0_6px_16px_rgba(15,23,42,0.28)] active:[&>svg]:stroke-[2.6] cursor-pointer ${
+            quickAddMenuOpen
+              ? 'shadow-[0_6px_16px_rgba(15,23,42,0.28)] ring-4 ring-slate-900/10'
+              : 'shadow-[0_4px_10px_rgba(15,23,42,0.18)]'
+          }`}
         >
-          <Plus className="h-5 w-5" />
+          <Plus
+            className="h-6 w-6"
+            strokeWidth={quickAddMenuOpen ? 2.6 : 2.1}
+          />
         </button>
 
         <Link
           href="/patients"
-          className={`flex min-w-[48px] flex-col items-center justify-center text-[10px] font-medium ${
+          aria-label="Patients"
+          className={`relative z-10 flex h-10 w-10 justify-self-center items-center justify-center rounded-full transition-all duration-150 active:scale-95 active:bg-slate-900/[0.08] active:text-[#0F172A] active:shadow-[0_3px_10px_rgba(15,23,42,0.14)] active:[&>svg]:stroke-[2.5] ${
             pathname.startsWith('/patients')
-              ? 'text-[#0F172A]'
-              : 'text-[#64748B]'
+              ? 'bg-slate-900/[0.06] text-[#0F172A] shadow-[0_3px_10px_rgba(15,23,42,0.12)]'
+              : 'text-[#64748B] hover:bg-slate-900/[0.04] hover:text-[#0F172A]'
           }`}
         >
-          <Users className="h-4 w-4" />
-          <span className="mt-0.5">Patients</span>
+          <Users
+            className="h-[22px] w-[22px]"
+            strokeWidth={pathname.startsWith('/patients') ? 2.5 : 1.85}
+          />
         </Link>
 
         <button
           type="button"
           onClick={logout}
-          className="flex min-w-[48px] flex-col items-center justify-center text-[10px] font-medium text-[#64748B] cursor-pointer"
+          aria-label="Sign Out"
+          className="relative z-10 flex h-10 w-10 justify-self-center items-center justify-center rounded-full text-[#64748B] transition-all duration-150 hover:bg-slate-900/[0.04] hover:text-[#0F172A] active:scale-95 active:bg-slate-900/[0.08] active:text-[#0F172A] active:shadow-[0_3px_10px_rgba(15,23,42,0.14)] active:[&>svg]:stroke-[2.5] cursor-pointer"
         >
-          <LogOut className="h-4 w-4" />
-          <span className="mt-0.5">Sign Out</span>
+          <LogOut className="h-[22px] w-[22px]" strokeWidth={1.85} />
         </button>
       </nav>
 
@@ -837,20 +964,14 @@ export function AppShell({
           <div className="grid grid-cols-1 gap-3 pt-2">
             <Button
               variant="dark"
-              onClick={() => {
-                setQuickAddMenuOpen(false);
-                setDoctorModalOpen(true);
-              }}
+              onClick={() => navigateToCreate('/doctors/new')}
               className="justify-start h-12"
             >
               <Stethoscope className="h-4 w-4" />
               Add New Doctor
             </Button>
             <Button
-              onClick={() => {
-                setQuickAddMenuOpen(false);
-                setPatientModalOpen(true);
-              }}
+              onClick={() => navigateToCreate('/patients/new')}
               className="justify-start h-12"
             >
               <UserPlus className="h-4 w-4" />
@@ -859,20 +980,6 @@ export function AppShell({
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* Global Quick-Add Modals (lazy-mounted on demand) */}
-      {doctorModalOpen && (
-        <DoctorFormDialog
-          open={doctorModalOpen}
-          onOpenChange={setDoctorModalOpen}
-        />
-      )}
-      {patientModalOpen && (
-        <PatientFormDialog
-          open={patientModalOpen}
-          onOpenChange={setPatientModalOpen}
-        />
-      )}
     </div>
   );
 }

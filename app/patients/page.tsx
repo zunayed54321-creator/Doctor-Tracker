@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Calendar,
+  FileText,
   Mail,
-  Pencil,
   Phone,
   Plus,
   Search,
@@ -38,6 +39,7 @@ import {
   ErrorState,
   LoadingTableSkeleton,
 } from '@/components/shared/state-views';
+import { PatientDocumentDialog } from '@/components/patients/patient-document-dialog';
 import { PatientFormDialog } from '@/components/patients/patient-form-dialog';
 import { DeletePatientDialog } from '@/components/patients/delete-patient-dialog';
 import { usePatients } from '@/hooks/use-patients';
@@ -70,6 +72,7 @@ function patientStatusVariant(status: PatientConditionStatus) {
 }
 
 export default function PatientsPage() {
+  const router = useRouter();
   const [search, setSearch] = React.useState(() => {
     if (typeof window !== 'undefined') {
       return new URLSearchParams(window.location.search).get('search') ?? '';
@@ -86,6 +89,9 @@ export default function PatientsPage() {
   const [page, setPage] = React.useState(1);
 
   const [formOpen, setFormOpen] = React.useState(false);
+  const [viewingPatient, setViewingPatient] = React.useState<Patient | null>(
+    null
+  );
   const [editingPatient, setEditingPatient] = React.useState<Patient | null>(
     null
   );
@@ -111,8 +117,7 @@ export default function PatientsPage() {
   const meta = data?.meta ?? { page: 1, limit: 7, total: 0, totalPages: 1 };
 
   const handleOpenCreate = () => {
-    setEditingPatient(null);
-    setFormOpen(true);
+    router.push('/patients/new?returnTo=%2Fpatients');
   };
 
   const handleOpenEdit = (patient: Patient) => {
@@ -386,25 +391,25 @@ export default function PatientsPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Edit ${patient.name}`}
-                          onClick={() => handleOpenEdit(patient)}
-                          className="h-8 w-8"
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          aria-label={`View document for ${patient.name}`}
+                          title="View patient document"
+                          onClick={() => setViewingPatient(patient)}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#111315] text-white border-0 shadow-xs transition-all duration-150 hover:bg-[#1D56DB] focus-visible:bg-[#1D56DB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D56DB]/40 focus-visible:ring-offset-2 active:scale-95 cursor-pointer"
                         >
-                          <Pencil className="h-4 w-4 text-slate-600" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
+                          <FileText className="h-4 w-4 text-white" strokeWidth={2} />
+                        </button>
+                        <button
+                          type="button"
                           aria-label={`Delete ${patient.name}`}
+                          title="Delete patient"
                           onClick={() => setDeletingPatient(patient)}
-                          className="h-8 w-8 hover:bg-red-50 hover:text-red-600"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#111315] text-white border-0 shadow-xs transition-all duration-150 hover:bg-red-600 focus-visible:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 focus-visible:ring-offset-2 active:scale-95 cursor-pointer"
                         >
-                          <Trash2 className="h-4 w-4 text-slate-500 hover:text-red-600" />
-                        </Button>
+                          <Trash2 className="h-4 w-4 text-white" strokeWidth={2} />
+                        </button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -417,6 +422,12 @@ export default function PatientsPage() {
         )}
       </Card>
 
+      <PatientDocumentDialog
+        open={Boolean(viewingPatient)}
+        onOpenChange={(open) => !open && setViewingPatient(null)}
+        patient={viewingPatient}
+        onEdit={handleOpenEdit}
+      />
       <PatientFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}

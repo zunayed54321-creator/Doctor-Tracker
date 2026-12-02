@@ -4,7 +4,6 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   Activity,
-  ArrowRight,
   Baby,
   Bone,
   Brain,
@@ -15,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DashboardCharts } from '@/components/dashboard/dashboard-charts';
@@ -133,7 +132,7 @@ export default function DashboardPage() {
           {/* Center Workspace */}
           <div className="space-y-6 xl:col-span-8">
             {/* High-Contrast KPI Summary Grid (Dark Hero + Light Cards) */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {/* Primary Dark Topographic Hero KPI Card */}
               <div className="bg-topographic-dark rounded-2xl p-5 text-white shadow-sm flex flex-col justify-between min-h-[142px]">
                 <div className="flex items-center justify-between">
@@ -205,30 +204,6 @@ export default function DashboardPage() {
                   </div>
                 )}
               </Card>
-
-              {/* Stability & Critical Cases */}
-              <Card className="flex flex-col justify-between p-5 min-h-[142px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#64748B]">
-                    Clinical Stability
-                  </span>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                    <HeartPulse className="h-4 w-4" />
-                  </span>
-                </div>
-                {isLoading ? (
-                  <Skeleton className="h-8 w-16" />
-                ) : (
-                  <div>
-                    <p className="font-display text-3xl font-bold text-[#0F172A] tabular-nums">
-                      {data?.recoveryRate ?? 0}%
-                    </p>
-                    <p className="mt-1 text-xs text-[#64748B] tabular-nums">
-                      {data?.criticalCases ?? 0} critical watch cases
-                    </p>
-                  </div>
-                )}
-              </Card>
             </div>
 
             {/* Analytics Charts */}
@@ -242,22 +217,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               {/* Recent Doctors */}
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between pb-3">
-                  <div>
-                    <CardTitle className="text-base">Recent Doctors</CardTitle>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
-                      Onboarded clinical specialists
-                    </p>
-                  </div>
-                  <Link
-                    href="/doctors"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D56DB] hover:underline whitespace-nowrap shrink-0"
-                  >
-                    View all
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </CardHeader>
-                <CardContent className="divide-y divide-[#E5E7EB] pt-0">
+                <CardContent className="divide-y divide-[#E5E7EB]">
                   {recentLoading ? (
                     <div className="space-y-3 py-2">
                       {Array.from({ length: 4 }).map((_, i) => (
@@ -320,22 +280,7 @@ export default function DashboardPage() {
 
               {/* Recent Patients */}
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between pb-3">
-                  <div>
-                    <CardTitle className="text-base">Recent Patients</CardTitle>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
-                      Latest admissions & clinical visits
-                    </p>
-                  </div>
-                  <Link
-                    href="/patients"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D56DB] hover:underline whitespace-nowrap shrink-0"
-                  >
-                    View all
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </CardHeader>
-                <CardContent className="divide-y divide-[#E5E7EB] pt-0">
+                <CardContent className="divide-y divide-[#E5E7EB]">
                   {recentLoading ? (
                     <div className="space-y-3 py-2">
                       {Array.from({ length: 4 }).map((_, i) => (

@@ -31,7 +31,16 @@ export default function nextConfig(phase: string): NextConfig {
       ],
     },
     output: 'standalone',
-    transpilePackages: ['motion'],
+    outputFileTracingExcludes: {
+      '*': [
+        './backend/**',
+        './.next-dev/**',
+        './node_modules/firebase-tools/**',
+        './node_modules/eslint*/**',
+        './node_modules/typescript/**',
+        './node_modules/@tailwindcss/**',
+      ],
+    },
     webpack: (config, { dev }) => {
       if (dev && config.output) {
         config.output.chunkLoadTimeout = 180000;

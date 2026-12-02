@@ -2,13 +2,13 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Activity, Linkedin, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Activity, Linkedin, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DoctorFormDialog } from '@/components/doctors/doctor-form-dialog';
 import { ImageWithFallback } from '@/components/shared/image-with-fallback';
 import { PaginationControls } from '@/components/shared/pagination-controls';
 import { EmptyState, ErrorState } from '@/components/shared/state-views';
@@ -109,6 +109,7 @@ function DoctorGridSkeleton() {
 }
 
 export default function DoctorsPage() {
+  const router = useRouter();
   const [search, setSearch] = React.useState(() => {
     if (typeof window !== 'undefined') {
       return new URLSearchParams(window.location.search).get('search') ?? '';
@@ -117,7 +118,10 @@ export default function DoctorsPage() {
   });
   const [specialization, setSpecialization] = React.useState('All');
   const [page, setPage] = React.useState(1);
-  const [formOpen, setFormOpen] = React.useState(false);
+
+  const handleOpenCreateDoctor = () => {
+    router.push('/doctors/new?returnTo=%2Fdoctors');
+  };
 
   const { data, isLoading, isError, refetch } = useDoctors({
     search,
@@ -141,6 +145,19 @@ export default function DoctorsPage() {
         setSearch(val);
         setPage(1);
       }}
+      headerActions={
+        <button
+          type="button"
+          onClick={handleOpenCreateDoctor}
+          aria-label="Add Doctor"
+          className="group inline-flex h-10 items-center justify-center overflow-hidden rounded-full bg-[#111315] px-3 text-xs font-semibold text-white shadow-xs transition-[background-color,padding,transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#1D56DB] hover:px-4 hover:shadow-md focus-visible:bg-[#1D56DB] focus-visible:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D56DB]/40 active:scale-[0.98] cursor-pointer"
+        >
+          <Plus className="h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105" />
+          <span className="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:ml-2 group-hover:grid-cols-[1fr] group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:grid-cols-[1fr] group-focus-visible:opacity-100">
+            <span className="overflow-hidden whitespace-nowrap">Add Doctor</span>
+          </span>
+        </button>
+      }
     >
       {/* Specialization Filter Pills */}
       <div
@@ -188,7 +205,7 @@ export default function DoctorsPage() {
               title="No doctors found"
               description="No physicians match your current search or filter criteria."
               actionLabel="Add Doctor"
-              onAction={() => setFormOpen(true)}
+              onAction={handleOpenCreateDoctor}
             />
           </Card>
         ) : (
@@ -290,9 +307,6 @@ export default function DoctorsPage() {
         )}
       </div>
 
-      {formOpen && (
-        <DoctorFormDialog open={formOpen} onOpenChange={setFormOpen} />
-      )}
     </AppShell>
   );
 }
