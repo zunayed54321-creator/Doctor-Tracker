@@ -8,14 +8,41 @@ import { AuthenticatedRequest } from '../types';
 import { ApiError } from '../utils/apiError';
 import { asyncHandler } from '../utils/asyncHandler';
 
-interface AuthTokenPayload extends JwtPayload {
+export interface AuthTokenPayload extends JwtPayload {
   sub: string;
   email: string;
   role: 'admin';
+  iatMs?: number;
 }
 
 export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+export function isTokenIssuedBeforePasswordChange(
+  decoded: Pick<AuthTokenPayload, 'iat' | 'iatMs'>,
+  passwordChangedAt?: Date | null
+): boolean {
+  if (!passwordChangedAt) {
+    return false;
+  }
+
+  const changedAtMs = passwordChangedAt.getTime();
+  if (Number.isNaN(changedAtMs)) {
+    return false;
+  }
+
+  if (typeof decoded.iatMs === 'number' && Number.isFinite(decoded.iatMs)) {
+    return decoded.iatMs < changedAtMs;
+  }
+
+  // Legacy JWTs without iatMs only carry second-precision iat.
+  // Reject if iat is missing or at/before the passwordChangedAt timestamp.
+  if (typeof decoded.iat !== 'number' || !Number.isFinite(decoded.iat)) {
+    return true;
+  }
+
+  return decoded.iat * 1000 <= changedAtMs;
 }
 
 export const authenticate = asyncHandler(
@@ -53,6 +80,12 @@ export const authenticate = asyncHandler(
     const admin = await Admin.findById(decoded.sub);
     if (!admin) {
       throw ApiError.unauthorized('Admin account no longer exists');
+    }
+
+    if (isTokenIssuedBeforePasswordChange(decoded, admin.passwordChangedAt)) {
+      throw ApiError.unauthorized(
+        'Session is no longer valid after password change. Please sign in again.'
+      );
     }
 
     req.user = {

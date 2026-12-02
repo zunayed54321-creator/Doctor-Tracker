@@ -9,6 +9,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/scripts/seed.ts",
+    "reset-admin-password": "tsx src/scripts/reset-admin-password.ts",
+    "reset-admin-password:dist": "node dist/scripts/reset-admin-password.js",
     "test": "vitest run"
   },
   "keywords": [

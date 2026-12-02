@@ -8,7 +8,7 @@ import { RevokedToken } from '../models/revokedToken.model';
 import { AuthenticatedAdmin } from '../types';
 import { ApiError } from '../utils/apiError';
 
-const BCRYPT_SALT_ROUNDS = 12;
+export const BCRYPT_SALT_ROUNDS = 12;
 const INITIAL_ADMIN_LOCK_ID = 'initial_admin_setup';
 const INITIAL_ADMIN_LOCK_COLLECTION = 'setup_locks';
 const STALE_LOCK_MS = 30_000;
@@ -77,6 +77,7 @@ function signAccessToken(admin: IAdmin): string {
     sub: admin.id,
     email: admin.email,
     role: admin.role,
+    iatMs: Date.now(),
   };
 
   const options: SignOptions = {

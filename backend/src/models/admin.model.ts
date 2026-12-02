@@ -6,6 +6,7 @@ export interface IAdmin extends Document {
   name: string;
   email: string;
   passwordHash: string;
+  passwordChangedAt?: Date;
   role: 'admin';
   createdAt: Date;
   updatedAt: Date;
@@ -31,6 +32,10 @@ const adminSchema = new Schema<IAdmin>(
       type: String,
       required: [true, 'Password hash is required'],
       select: false,
+    },
+    passwordChangedAt: {
+      type: Date,
+      default: undefined,
     },
     role: {
       type: String,
