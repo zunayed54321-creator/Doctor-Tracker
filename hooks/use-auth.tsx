@@ -26,7 +26,7 @@ interface AuthContextValue {
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined);
 
 const PUBLIC_ROUTES = new Set(['/login']);
-const MIN_SPLASH_MS = 800;
+const MIN_SPLASH_MS = 2700;
 const PREFETCH_TIMEOUT_MS = 4000;
 
 function waitFor(ms: number): Promise<void> {

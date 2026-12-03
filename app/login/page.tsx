@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  Activity,
   AlertCircle,
   ArrowRight,
   Eye,
@@ -14,6 +13,7 @@ import {
   Stethoscope,
   Users,
 } from 'lucide-react';
+import { MedTrackAnimatedLogo } from '@/components/shared/medtrack-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
@@ -77,9 +77,11 @@ export default function LoginPage() {
         {/* Left Dark Matte Charcoal Topographic Panel */}
         <div className="bg-topographic-dark relative flex flex-col justify-between p-8 text-white lg:col-span-5 lg:p-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 border border-white/15">
-              <Activity className="h-5 w-5 text-white" />
-            </div>
+            <MedTrackAnimatedLogo
+              className="h-10 w-10 rounded-xl bg-white/10 border border-white/15"
+              iconClassName="h-5 w-5"
+              strokeWidth={2.1}
+            />
             <span className="font-display text-lg font-bold tracking-tight">
               MedTrack Admin
             </span>
