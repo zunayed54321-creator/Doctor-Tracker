@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { IS_API_CONFIGURED } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid administrator email'),
@@ -32,7 +33,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const { login } = useAuth();
   const [showPassword, setShowPassword] = React.useState(false);
-  const [authError, setAuthError] = React.useState<string | null>(null);
+  const [hasAuthError, setHasAuthError] = React.useState(false);
 
   const {
     register,
@@ -46,14 +47,27 @@ export default function LoginPage() {
     },
   });
 
+  const emailField = register('email', {
+    onChange: () => {
+      if (hasAuthError) setHasAuthError(false);
+    },
+  });
+
+  const passwordField = register('password', {
+    onChange: () => {
+      if (hasAuthError) setHasAuthError(false);
+    },
+  });
+
+  const hasEmailError = Boolean(errors.email || hasAuthError);
+  const hasPasswordError = Boolean(errors.password || hasAuthError);
+
   const onSubmit = async (values: LoginFormValues) => {
-    setAuthError(null);
+    setHasAuthError(false);
     try {
       await login(values);
-    } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'Unable to authenticate.'
-      );
+    } catch {
+      setHasAuthError(true);
     }
   };
 
@@ -135,29 +149,26 @@ export default function LoginPage() {
               </div>
             )}
 
-            {authError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
-              >
-                {authError}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <form
+              onSubmit={handleSubmit(onSubmit)}
+              noValidate
+              className="space-y-4"
+            >
               <div className="space-y-1.5">
                 <Input
                   id="login-email"
                   type="email"
                   autoComplete="email"
                   aria-label="Administrator email"
+                  aria-invalid={hasEmailError}
                   placeholder="Enter your administrator email"
-                  className="placeholder:text-slate-400/75"
-                  {...register('email')}
+                  className={cn(
+                    hasEmailError
+                      ? 'border-[#DC2626] text-[#DC2626] placeholder:text-[#DC2626]/75 focus-visible:border-[#DC2626] focus-visible:ring-0'
+                      : 'placeholder:text-slate-400/75'
+                  )}
+                  {...emailField}
                 />
-                {errors.email && (
-                  <p className="text-xs text-red-600">{errors.email.message}</p>
-                )}
               </div>
 
               <div className="space-y-1.5">
@@ -167,9 +178,15 @@ export default function LoginPage() {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     aria-label="Enter your password"
+                    aria-invalid={hasPasswordError}
                     placeholder="Enter your password"
-                    className="pr-10 placeholder:text-slate-400/75"
-                    {...register('password')}
+                    className={cn(
+                      'pr-10 hide-native-password-reveal',
+                      hasPasswordError
+                        ? 'border-[#DC2626] text-[#DC2626] placeholder:text-[#DC2626]/75 focus-visible:border-[#DC2626] focus-visible:ring-0'
+                        : 'placeholder:text-slate-400/75'
+                    )}
+                    {...passwordField}
                   />
                   <button
                     type="button"
@@ -177,7 +194,12 @@ export default function LoginPage() {
                     aria-label={
                       showPassword ? 'Hide password' : 'Show password'
                     }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className={cn(
+                      'absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer transition-colors',
+                      hasPasswordError
+                        ? 'text-[#DC2626]/75 hover:text-[#DC2626]'
+                        : 'text-slate-400 hover:text-slate-700'
+                    )}
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -186,11 +208,6 @@ export default function LoginPage() {
                     )}
                   </button>
                 </div>
-                {errors.password && (
-                  <p className="text-xs text-red-600">
-                    {errors.password.message}
-                  </p>
-                )}
               </div>
 
               <Button

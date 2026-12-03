@@ -3,13 +3,15 @@
 import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Activity, Loader2 } from 'lucide-react';
-import { authService } from '@/services/auth.service';
+import { MedTrackSplash } from '@/components/shared/medtrack-splash';
+import { dashboardKeys } from '@/hooks/use-dashboard';
 import {
   clearStoredSession,
   getAuthToken,
   subscribeUnauthorized,
 } from '@/lib/api-client';
+import { authService } from '@/services/auth.service';
+import { dashboardService } from '@/services/dashboard.service';
 import type { AuthUser, LoginCredentials, UpdatePasswordDto } from '@/types';
 
 interface AuthContextValue {
@@ -24,6 +26,14 @@ interface AuthContextValue {
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined);
 
 const PUBLIC_ROUTES = new Set(['/login']);
+const MIN_SPLASH_MS = 800;
+const PREFETCH_TIMEOUT_MS = 4000;
+
+function waitFor(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -32,20 +42,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [isBooting, setIsBooting] = React.useState(true);
+  const [isTransitioning, setIsTransitioning] = React.useState(false);
 
   const isPublicRoute = PUBLIC_ROUTES.has(pathname ?? '');
 
-  // Verify existing JWT session against GET /api/auth/me on initial mount
+  const prefetchDashboardData = React.useCallback(async () => {
+    const prefetchAll = Promise.allSettled([
+      queryClient.prefetchQuery({
+        queryKey: dashboardKeys.stats({ specialization: 'All' }),
+        queryFn: () => dashboardService.getStats({ specialization: 'All' }),
+      }),
+      queryClient.prefetchQuery({
+        queryKey: dashboardKeys.recentActivity({
+          specialization: 'All',
+          limit: 6,
+        }),
+        queryFn: () =>
+          dashboardService.getRecentActivity({
+            specialization: 'All',
+            limit: 6,
+          }),
+      }),
+      queryClient.prefetchQuery({
+        queryKey: dashboardKeys.recentActivity({ limit: 4 }),
+        queryFn: () => dashboardService.getRecentActivity({ limit: 4 }),
+      }),
+    ]);
+
+    await Promise.race([prefetchAll, waitFor(PREFETCH_TIMEOUT_MS)]);
+  }, [queryClient]);
+
+  // Verify existing JWT session against GET /api/auth/me on initial mount/reload
   React.useEffect(() => {
     let active = true;
 
     async function verifySession() {
+      const minBootDelay = waitFor(MIN_SPLASH_MS);
       const token = getAuthToken();
+
       if (!token) {
         clearStoredSession();
+        await minBootDelay;
         if (active) {
           setUser(null);
           setIsLoading(false);
+          setIsBooting(false);
         }
         return;
       }
@@ -56,11 +98,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(verifiedUser);
           setIsLoading(false);
         }
+        await Promise.all([minBootDelay, prefetchDashboardData()]);
+        if (active) {
+          setIsBooting(false);
+        }
       } catch {
         clearStoredSession();
+        await minBootDelay;
         if (active) {
           setUser(null);
           setIsLoading(false);
+          setIsBooting(false);
         }
       }
     }
@@ -70,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [prefetchDashboardData]);
 
   // Listen for HTTP 401 responses from any API request and force re-authentication
   React.useEffect(() => {
@@ -78,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearStoredSession();
       setUser(null);
       setIsLoading(false);
+      setIsTransitioning(false);
       queryClient.clear();
       if (pathname !== '/login') {
         router.replace('/login');
@@ -87,7 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Enforce route protection for authenticated routes and redirect signed-in admins away from /login
   React.useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isTransitioning) return;
 
     if (!user && !isPublicRoute) {
       router.replace('/login');
@@ -97,22 +146,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (user && isPublicRoute) {
       router.replace('/dashboard');
     }
-  }, [isLoading, user, isPublicRoute, router]);
+  }, [isLoading, isTransitioning, user, isPublicRoute, router]);
+
+  // Dismiss post-login splash only after the destination route is mounted
+  React.useEffect(() => {
+    if (!isTransitioning || isPublicRoute) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      setIsTransitioning(false);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [isTransitioning, isPublicRoute]);
 
   const login = React.useCallback(
     async (credentials: LoginCredentials) => {
       const res = await authService.login(credentials);
+      setIsTransitioning(true);
       queryClient.clear();
-      setUser(res.user);
-      setIsLoading(false);
-      router.replace('/dashboard');
+      router.prefetch('/dashboard');
+
+      try {
+        await Promise.all([waitFor(MIN_SPLASH_MS), prefetchDashboardData()]);
+        setUser(res.user);
+        setIsLoading(false);
+        router.replace('/dashboard');
+      } catch (err) {
+        setIsTransitioning(false);
+        throw err;
+      }
     },
-    [queryClient, router]
+    [prefetchDashboardData, queryClient, router]
   );
 
   const logout = React.useCallback(async () => {
     await authService.logout();
     setUser(null);
+    setIsTransitioning(false);
     queryClient.clear();
     router.replace('/login');
   }, [queryClient, router]);
@@ -136,27 +208,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, isLoading, login, logout, updatePassword]
   );
 
-  const showProtectedGate = !isPublicRoute && (isLoading || !user);
+  const canRenderChildren = isPublicRoute || Boolean(user);
+  const showSplash =
+    isBooting ||
+    isTransitioning ||
+    (isLoading && !isPublicRoute) ||
+    (!user && !isPublicRoute) ||
+    (Boolean(user) && isPublicRoute);
 
   return (
     <AuthContext.Provider value={value}>
-      {showProtectedGate ? (
-        <div className="min-h-screen bg-[#F4F5F7] flex flex-col items-center justify-center p-6 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1E2022] text-white shadow-sm mb-4">
-            <Activity className="h-5 w-5" />
-          </div>
-          <div className="flex items-center gap-2 text-sm font-medium text-[#0F172A]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#1D56DB]" />
-            <span>
-              {isLoading
-                ? 'Verifying administrator session...'
-                : 'Redirecting to sign in...'}
-            </span>
-          </div>
-        </div>
-      ) : (
-        children
-      )}
+      <MedTrackSplash visible={showSplash} />
+      {canRenderChildren ? children : null}
     </AuthContext.Provider>
   );
 }

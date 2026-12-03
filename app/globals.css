@@ -74,3 +74,9 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Suppress browser-injected secondary password reveal/clear icons */
+.hide-native-password-reveal::-ms-reveal,
+.hide-native-password-reveal::-ms-clear {
+  display: none;
+}
