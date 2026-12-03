@@ -8,22 +8,14 @@ import {
   FileText,
   Mail,
   Phone,
-  Search,
   Stethoscope,
   Trash2,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -42,7 +34,6 @@ import { PatientDocumentDialog } from '@/components/patients/patient-document-di
 import { PatientFormDialog } from '@/components/patients/patient-form-dialog';
 import { DeletePatientDialog } from '@/components/patients/delete-patient-dialog';
 import { usePatients } from '@/hooks/use-patients';
-import { useDoctors } from '@/hooks/use-doctors';
 import type { Patient, PatientConditionStatus } from '@/types';
 
 const STATUS_FILTERS: Array<PatientConditionStatus | 'All'> = [
@@ -72,6 +63,8 @@ function patientStatusVariant(status: PatientConditionStatus) {
 
 export default function PatientsPage() {
   const router = useRouter();
+  const visitDateInputRef = React.useRef<HTMLInputElement>(null);
+
   const [search, setSearch] = React.useState(() => {
     if (typeof window !== 'undefined') {
       return new URLSearchParams(window.location.search).get('search') ?? '';
@@ -81,10 +74,7 @@ export default function PatientsPage() {
   const [statusFilter, setStatusFilter] = React.useState<
     PatientConditionStatus | 'All'
   >('All');
-  const [conditionFilter, setConditionFilter] = React.useState('');
-  const [doctorIdFilter, setDoctorIdFilter] = React.useState('All');
-  const [dateFrom, setDateFrom] = React.useState('');
-  const [dateTo, setDateTo] = React.useState('');
+  const [visitDate, setVisitDate] = React.useState('');
   const [page, setPage] = React.useState(1);
 
   const [formOpen, setFormOpen] = React.useState(false);
@@ -98,16 +88,10 @@ export default function PatientsPage() {
     null
   );
 
-  const { data: doctorsResp } = useDoctors({ page: 1, limit: 100 });
-  const doctors = doctorsResp?.data ?? [];
-
   const { data, isLoading, isError, refetch } = usePatients({
     search,
-    condition: conditionFilter || undefined,
     status: statusFilter,
-    doctorId: doctorIdFilter === 'All' ? undefined : doctorIdFilter,
-    dateFrom: dateFrom || undefined,
-    dateTo: dateTo || undefined,
+    visitDate: visitDate || undefined,
     page,
     limit: 7,
   });
@@ -124,13 +108,22 @@ export default function PatientsPage() {
     setFormOpen(true);
   };
 
+  const handleOpenDatePicker = () => {
+    const input = visitDateInputRef.current;
+    if (!input) return;
+    if (typeof input.showPicker === 'function') {
+      try {
+        input.showPicker();
+        return;
+      } catch {
+        // Fallback to focus if showPicker is restricted
+      }
+    }
+    input.focus();
+  };
+
   const hasFilters =
-    search ||
-    statusFilter !== 'All' ||
-    conditionFilter ||
-    doctorIdFilter !== 'All' ||
-    dateFrom ||
-    dateTo;
+    Boolean(search) || statusFilter !== 'All' || Boolean(visitDate);
 
   return (
     <AppShell
@@ -145,85 +138,8 @@ export default function PatientsPage() {
         setPage(1);
       }}
     >
-      {/* Search, Condition, Doctor & Date Filters */}
-      <Card className="p-4 space-y-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-4">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
-            <Input
-              type="search"
-              aria-label="Search patients"
-              placeholder="Search patient name, condition, or contact..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="pl-10 rounded-full bg-[#F4F5F7]"
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <Input
-              type="text"
-              aria-label="Filter by clinical condition"
-              placeholder="Filter by condition (e.g. Asthma)..."
-              value={conditionFilter}
-              onChange={(e) => {
-                setConditionFilter(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-full bg-[#F4F5F7]"
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <Select
-              value={doctorIdFilter}
-              onValueChange={(val) => {
-                setDoctorIdFilter(val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger
-                aria-label="Filter by assigned doctor"
-                className="rounded-full bg-[#F4F5F7]"
-              >
-                <SelectValue placeholder="All Doctors" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Assigned Doctors</SelectItem>
-                {doctors.map((doc) => (
-                  <SelectItem key={doc.id} value={doc.id}>
-                    {doc.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2 md:col-span-2">
-            {hasFilters && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSearch('');
-                  setStatusFilter('All');
-                  setConditionFilter('');
-                  setDoctorIdFilter('All');
-                  setDateFrom('');
-                  setDateTo('');
-                  setPage(1);
-                }}
-                className="w-full"
-              >
-                Clear Filters
-              </Button>
-            )}
-          </div>
-        </div>
-
+      {/* Status & Single Visit Date Filter Bar */}
+      <Card className="p-3.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Status Segmented Filter */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -249,33 +165,63 @@ export default function PatientsPage() {
             })}
           </div>
 
-          {/* Date Range */}
+          {/* Single Visit Date Picker + Clear Filter */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-[#64748B]" />
-              <span className="text-xs font-medium text-[#64748B]">Visit</span>
-              <Input
+            <div
+              onClick={handleOpenDatePicker}
+              className="group flex h-9 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] px-3 transition-colors hover:border-[#CBD5E1] hover:bg-white focus-within:border-[#1D56DB] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1D56DB]/15 cursor-pointer"
+            >
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-[#64748B] group-hover:text-[#0F172A] transition-colors" />
+              <span className="text-xs font-medium text-[#64748B] select-none">
+                Visit
+              </span>
+              <input
+                ref={visitDateInputRef}
                 type="date"
-                aria-label="Visit date from"
-                value={dateFrom}
+                aria-label="Search patients by visit date"
+                value={visitDate}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenDatePicker();
+                }}
                 onChange={(e) => {
-                  setDateFrom(e.target.value);
+                  setVisitDate(e.target.value);
                   setPage(1);
                 }}
-                className="h-9 w-36 text-xs"
+                className="h-full bg-transparent text-xs font-medium text-[#0F172A] tabular-nums focus:outline-none cursor-pointer"
               />
+              {visitDate && (
+                <button
+                  type="button"
+                  aria-label="Clear visit date"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setVisitDate('');
+                    setPage(1);
+                  }}
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-[#64748B] hover:bg-slate-200/70 hover:text-[#0F172A] cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
-            <span className="text-xs text-[#64748B]">to</span>
-            <Input
-              type="date"
-              aria-label="Visit date to"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 w-36 text-xs"
-            />
+
+            {hasFilters && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('All');
+                  setVisitDate('');
+                  setPage(1);
+                }}
+                className="h-9"
+              >
+                Clear
+              </Button>
+            )}
           </div>
         </div>
       </Card>

@@ -163,7 +163,7 @@ export function PatientForm({
   }, [isEditing, doctorIdVal, doctors, setValue]);
 
   const isPending = createPatient.isPending || updatePatient.isPending;
-  const controlHeightClass = mode === 'page' ? 'h-11' : 'h-10';
+  const controlHeightClass = mode === 'page' ? 'h-9' : 'h-10';
 
   const onSubmit = async (values: PatientFormValues) => {
     setSubmitError(null);
@@ -199,11 +199,14 @@ export function PatientForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className={mode === 'page' ? 'space-y-3' : 'space-y-4'}
+    >
       {submitError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
           <span>{submitError}</span>
@@ -213,7 +216,7 @@ export function PatientForm({
       {!isEditing && !doctorsLoading && !doctorsError && doctors.length === 0 && (
         <div
           role="status"
-          className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between"
         >
           <span>
             No doctors are registered yet. Register at least one attending doctor before admitting a patient.
@@ -227,8 +230,9 @@ export function PatientForm({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5 sm:col-span-2">
+      {/* Row 1: Patient Full Name, Age, Gender */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
           <Label htmlFor="patient-name">Patient Full Name *</Label>
           <Input
             id="patient-name"
@@ -237,26 +241,26 @@ export function PatientForm({
             {...register('name')}
           />
           {errors.name && (
-            <p className="text-xs text-red-600">{errors.name.message}</p>
+            <p className="text-[11px] text-red-600">{errors.name.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="patient-age">Age *</Label>
           <Input
             id="patient-age"
             type="number"
             min={0}
             max={125}
-            className={controlHeightClass}
+            className={`${controlHeightClass} tabular-nums`}
             {...register('age', { valueAsNumber: true })}
           />
           {errors.age && (
-            <p className="text-xs text-red-600">{errors.age.message}</p>
+            <p className="text-[11px] text-red-600">{errors.age.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="patient-gender">Gender *</Label>
           <Select
             value={genderVal}
@@ -276,8 +280,11 @@ export function PatientForm({
             </SelectContent>
           </Select>
         </div>
+      </div>
 
-        <div className="space-y-1.5">
+      {/* Row 2: Primary Condition, Clinical Status, Assigned Doctor */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
           <Label htmlFor="patient-condition">Primary Condition *</Label>
           <Input
             id="patient-condition"
@@ -286,11 +293,13 @@ export function PatientForm({
             {...register('condition')}
           />
           {errors.condition && (
-            <p className="text-xs text-red-600">{errors.condition.message}</p>
+            <p className="text-[11px] text-red-600">
+              {errors.condition.message}
+            </p>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="patient-status">Clinical Status *</Label>
           <Select
             value={statusVal}
@@ -315,7 +324,7 @@ export function PatientForm({
           </Select>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="patient-doctor">
               Assigned Doctor {!isEditing && '*'}
@@ -360,39 +369,44 @@ export function PatientForm({
             </SelectContent>
           </Select>
           {errors.assignedDoctorId && (
-            <p className="text-xs text-red-600">
+            <p className="text-[11px] text-red-600">
               {errors.assignedDoctorId.message}
             </p>
           )}
         </div>
+      </div>
 
-        <div className="space-y-1.5">
+      {/* Row 3: Visit / Intake Date, Phone, Email */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
           <Label htmlFor="patient-visit-date">Visit / Intake Date *</Label>
           <Input
             id="patient-visit-date"
             type="date"
-            className={controlHeightClass}
+            className={`${controlHeightClass} tabular-nums`}
             {...register('visitDate')}
           />
           {errors.visitDate && (
-            <p className="text-xs text-red-600">{errors.visitDate.message}</p>
+            <p className="text-[11px] text-red-600">
+              {errors.visitDate.message}
+            </p>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="patient-phone">Phone *</Label>
           <Input
             id="patient-phone"
             placeholder="+1 (415) 555-0142"
-            className={controlHeightClass}
+            className={`${controlHeightClass} tabular-nums`}
             {...register('phone')}
           />
           {errors.phone && (
-            <p className="text-xs text-red-600">{errors.phone.message}</p>
+            <p className="text-[11px] text-red-600">{errors.phone.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="patient-email">Email</Label>
           <Input
             id="patient-email"
@@ -402,42 +416,50 @@ export function PatientForm({
             {...register('email')}
           />
           {errors.email && (
-            <p className="text-xs text-red-600">{errors.email.message}</p>
+            <p className="text-[11px] text-red-600">{errors.email.message}</p>
           )}
-        </div>
-
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="patient-notes">Clinical Notes</Label>
-          <Textarea
-            id="patient-notes"
-            placeholder="Treatment observations, care plan, or follow-up instructions..."
-            {...register('notes')}
-          />
         </div>
       </div>
 
+      {/* Row 4: Clinical Notes */}
+      <div className="space-y-1">
+        <Label htmlFor="patient-notes">Clinical Notes</Label>
+        <Textarea
+          id="patient-notes"
+          rows={2}
+          placeholder="Treatment observations, care plan, or follow-up instructions..."
+          className={
+            mode === 'page'
+              ? 'min-h-[54px] max-h-[64px] resize-none py-1.5'
+              : 'min-h-[68px]'
+          }
+          {...register('notes')}
+        />
+      </div>
+
+      {/* Last Row: Cancel and Done & Add Patient buttons */}
       <div
         className={
           mode === 'page'
-            ? 'flex flex-col-reverse gap-3 border-t border-[#E5E7EB] pt-5 sm:flex-row sm:items-center sm:justify-end'
+            ? 'flex flex-col-reverse gap-2.5 border-t border-[#E5E7EB] pt-3 sm:flex-row sm:items-center sm:justify-end'
             : 'flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end'
         }
       >
         <Button
           type="button"
           variant="outline"
-          size={mode === 'page' ? 'lg' : 'default'}
+          size="default"
           onClick={onCancel}
           disabled={isPending}
-          className={mode === 'page' ? 'w-full sm:w-auto' : undefined}
+          className={mode === 'page' ? 'h-9 w-full sm:w-auto' : undefined}
         >
           Cancel
         </Button>
         <Button
           type="submit"
-          size={mode === 'page' ? 'lg' : 'default'}
+          size="default"
           disabled={isPending}
-          className={mode === 'page' ? 'w-full sm:w-auto' : undefined}
+          className={mode === 'page' ? 'h-9 w-full sm:w-auto' : undefined}
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

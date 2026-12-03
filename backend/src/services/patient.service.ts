@@ -165,12 +165,25 @@ export async function listPatients(query: ListPatientsQuery): Promise<{
     filter.status = query.status;
   }
 
-  const dateRange = buildDateRangeFilter(
-    query.dateFrom || query.startDate,
-    query.dateTo || query.endDate
-  );
+  const fromStr = query.dateFrom || query.startDate;
+  const toStr = query.dateTo || query.endDate;
+  const dateRange = buildDateRangeFilter(fromStr, toStr);
   if (dateRange) {
-    filter.createdAt = dateRange;
+    if (
+      fromStr &&
+      toStr &&
+      fromStr === toStr &&
+      /^\d{4}-\d{2}-\d{2}$/.test(fromStr)
+    ) {
+      filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
+        {
+          $or: [{ visitDate: fromStr }, { createdAt: dateRange }],
+        },
+      ];
+    } else {
+      filter.createdAt = dateRange;
+    }
   }
 
   const { page, limit, skip } = parsePagination(query.page, query.limit);

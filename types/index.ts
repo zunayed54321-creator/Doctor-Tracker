@@ -111,6 +111,7 @@ export interface PatientQueryParams {
   condition?: string;
   status?: PatientConditionStatus | 'All';
   doctorId?: string;
+  visitDate?: string;
   dateFrom?: string;
   dateTo?: string;
   page?: number;

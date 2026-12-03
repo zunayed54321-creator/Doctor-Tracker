@@ -140,7 +140,7 @@ export function DoctorForm({
   const statusVal = watch('status');
   const isPending = createDoctor.isPending || updateDoctor.isPending;
 
-  const controlHeightClass = mode === 'page' ? 'h-11' : 'h-10';
+  const controlHeightClass = mode === 'page' ? 'h-9' : 'h-10';
 
   const onSubmit = async (values: DoctorFormValues) => {
     setSubmitError(null);
@@ -158,107 +158,145 @@ export function DoctorForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className={mode === 'page' ? 'space-y-3' : 'space-y-4'}
+    >
       {submitError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
           <span>{submitError}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="doctor-name">Full Name *</Label>
+      {/* Row 2: Two Columns -> Col 1 (Name, Specialization), Col 2 (Availability Status, Hospital & Center, Campus Address) */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* First Column: Name & Specialization */}
+        <div className="grid grid-cols-1 gap-3">
+          <div className="space-y-1">
+            <Label htmlFor="doctor-name">Full Name *</Label>
+            <Input
+              id="doctor-name"
+              placeholder="Dr. Marcus Harrison"
+              className={controlHeightClass}
+              {...register('name')}
+            />
+            {errors.name && (
+              <p className="text-[11px] text-red-600">{errors.name.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="doctor-specialization">Specialization *</Label>
+            <Select
+              value={specializationVal}
+              onValueChange={(val) =>
+                setValue('specialization', val, { shouldValidate: true })
+              }
+            >
+              <SelectTrigger
+                id="doctor-specialization"
+                className={controlHeightClass}
+              >
+                <SelectValue placeholder="Select specialization" />
+              </SelectTrigger>
+              <SelectContent>
+                {DOCTOR_SPECIALIZATIONS.map((spec) => (
+                  <SelectItem key={spec} value={spec}>
+                    {spec}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.specialization && (
+              <p className="text-[11px] text-red-600">
+                {errors.specialization.message}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Second Column: Availability Status, Hospital / Medical Center, Campus Address */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="doctor-status">Availability Status</Label>
+            <Select
+              value={statusVal}
+              onValueChange={(val) =>
+                setValue('status', val as DoctorStatus, {
+                  shouldValidate: true,
+                })
+              }
+            >
+              <SelectTrigger id="doctor-status" className={controlHeightClass}>
+                <SelectValue placeholder="Select status" />
+              </SelectTrigger>
+              <SelectContent>
+                {DOCTOR_STATUS_OPTIONS.map((st) => (
+                  <SelectItem key={st} value={st}>
+                    {st}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="doctor-hospital">Hospital / Medical Center *</Label>
+            <Input
+              id="doctor-hospital"
+              placeholder="St. Jude Heart & Vascular Center"
+              className={controlHeightClass}
+              {...register('hospital')}
+            />
+            {errors.hospital && (
+              <p className="text-[11px] text-red-600">
+                {errors.hospital.message}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1 sm:col-span-2">
+            <Label htmlFor="doctor-address">Campus Address</Label>
+            <Input
+              id="doctor-address"
+              placeholder="450 Medical Plaza Drive, Suite 400"
+              className={controlHeightClass}
+              {...register('hospitalAddress')}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Row 3: Consultation Hours, Phone Number, Email Address */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
+          <Label htmlFor="doctor-hours">Consultation Hours</Label>
           <Input
-            id="doctor-name"
-            placeholder="Dr. Marcus Harrison"
-            className={controlHeightClass}
-            {...register('name')}
+            id="doctor-hours"
+            placeholder="Mon – Fri · 09:00 AM – 05:00 PM"
+            className={`${controlHeightClass} tabular-nums`}
+            {...register('consultationHours')}
           />
-          {errors.name && (
-            <p className="text-xs text-red-600">{errors.name.message}</p>
-          )}
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="doctor-specialization">Specialization *</Label>
-          <Select
-            value={specializationVal}
-            onValueChange={(val) =>
-              setValue('specialization', val, { shouldValidate: true })
-            }
-          >
-            <SelectTrigger id="doctor-specialization" className={controlHeightClass}>
-              <SelectValue placeholder="Select specialization" />
-            </SelectTrigger>
-            <SelectContent>
-              {DOCTOR_SPECIALIZATIONS.map((spec) => (
-                <SelectItem key={spec} value={spec}>
-                  {spec}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.specialization && (
-            <p className="text-xs text-red-600">
-              {errors.specialization.message}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="doctor-status">Availability Status</Label>
-          <Select
-            value={statusVal}
-            onValueChange={(val) =>
-              setValue('status', val as DoctorStatus, {
-                shouldValidate: true,
-              })
-            }
-          >
-            <SelectTrigger id="doctor-status" className={controlHeightClass}>
-              <SelectValue placeholder="Select status" />
-            </SelectTrigger>
-            <SelectContent>
-              {DOCTOR_STATUS_OPTIONS.map((st) => (
-                <SelectItem key={st} value={st}>
-                  {st}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="doctor-hospital">Hospital / Medical Center *</Label>
-          <Input
-            id="doctor-hospital"
-            placeholder="St. Jude Heart & Vascular Center"
-            className={controlHeightClass}
-            {...register('hospital')}
-          />
-          {errors.hospital && (
-            <p className="text-xs text-red-600">{errors.hospital.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="doctor-phone">Phone Number *</Label>
           <Input
             id="doctor-phone"
             placeholder="+1 (415) 890-4410"
-            className={controlHeightClass}
+            className={`${controlHeightClass} tabular-nums`}
             {...register('phone')}
           />
           {errors.phone && (
-            <p className="text-xs text-red-600">{errors.phone.message}</p>
+            <p className="text-[11px] text-red-600">{errors.phone.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label htmlFor="doctor-email">Email Address *</Label>
           <Input
             id="doctor-email"
@@ -268,65 +306,53 @@ export function DoctorForm({
             {...register('email')}
           />
           {errors.email && (
-            <p className="text-xs text-red-600">{errors.email.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="doctor-hours">Consultation Hours</Label>
-          <Input
-            id="doctor-hours"
-            placeholder="Mon – Fri · 09:00 AM – 05:00 PM"
-            className={controlHeightClass}
-            {...register('consultationHours')}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="doctor-address">Campus Address</Label>
-          <Input
-            id="doctor-address"
-            placeholder="450 Medical Plaza Drive, Suite 400"
-            className={controlHeightClass}
-            {...register('hospitalAddress')}
-          />
-        </div>
-
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="doctor-bio">Clinical Biography</Label>
-          <Textarea
-            id="doctor-bio"
-            placeholder="Brief clinical background and department focus..."
-            {...register('bio')}
-          />
-          {errors.bio && (
-            <p className="text-xs text-red-600">{errors.bio.message}</p>
+            <p className="text-[11px] text-red-600">{errors.email.message}</p>
           )}
         </div>
       </div>
 
+      {/* Row 4: Clinical Biography */}
+      <div className="space-y-1">
+        <Label htmlFor="doctor-bio">Clinical Biography</Label>
+        <Textarea
+          id="doctor-bio"
+          rows={2}
+          placeholder="Brief clinical background and department focus..."
+          className={
+            mode === 'page'
+              ? 'min-h-[54px] max-h-[64px] resize-none py-1.5'
+              : 'min-h-[68px]'
+          }
+          {...register('bio')}
+        />
+        {errors.bio && (
+          <p className="text-[11px] text-red-600">{errors.bio.message}</p>
+        )}
+      </div>
+
+      {/* Last Row: Cancel and Done & Add Doctor buttons */}
       <div
         className={
           mode === 'page'
-            ? 'flex flex-col-reverse gap-3 border-t border-[#E5E7EB] pt-5 sm:flex-row sm:items-center sm:justify-end'
+            ? 'flex flex-col-reverse gap-2.5 border-t border-[#E5E7EB] pt-3 sm:flex-row sm:items-center sm:justify-end'
             : 'flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end'
         }
       >
         <Button
           type="button"
           variant="outline"
-          size={mode === 'page' ? 'lg' : 'default'}
+          size="default"
           onClick={onCancel}
           disabled={isPending}
-          className={mode === 'page' ? 'w-full sm:w-auto' : undefined}
+          className={mode === 'page' ? 'h-9 w-full sm:w-auto' : undefined}
         >
           Cancel
         </Button>
         <Button
           type="submit"
-          size={mode === 'page' ? 'lg' : 'default'}
+          size="default"
           disabled={isPending}
-          className={mode === 'page' ? 'w-full sm:w-auto' : undefined}
+          className={mode === 'page' ? 'h-9 w-full sm:w-auto' : undefined}
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

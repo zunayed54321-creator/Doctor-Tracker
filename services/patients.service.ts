@@ -114,6 +114,50 @@ export const patientsService = {
   async list(
     params: PatientQueryParams = {}
   ): Promise<PaginatedResponse<Patient>> {
+    const selectedVisitDate = params.visitDate?.trim() || undefined;
+
+    if (selectedVisitDate) {
+      const response = await apiPaginatedRequest<BackendPatientDto>(
+        '/patients',
+        {
+          method: 'GET',
+          params: {
+            search: params.search,
+            condition:
+              params.condition === 'All' ? undefined : params.condition,
+            status: params.status === 'All' ? undefined : params.status,
+            doctorId: params.doctorId === 'All' ? undefined : params.doctorId,
+            page: 1,
+            limit: 100,
+          },
+        }
+      );
+
+      const allMapped = response.data.map(mapBackendPatient);
+      const matching = allMapped.filter(
+        (patient) => patient.visitDate === selectedVisitDate
+      );
+
+      const page = Math.max(1, params.page ?? 1);
+      const limit = Math.max(1, params.limit ?? 7);
+      const total = matching.length;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const startIndex = (page - 1) * limit;
+      const paginatedData = matching.slice(startIndex, startIndex + limit);
+
+      return {
+        data: paginatedData,
+        meta: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPrevPage: page > 1,
+        },
+      };
+    }
+
     const response = await apiPaginatedRequest<BackendPatientDto>('/patients', {
       method: 'GET',
       params: {

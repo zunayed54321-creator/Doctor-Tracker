@@ -38,11 +38,61 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ImageWithFallback } from '@/components/shared/image-with-fallback';
+import { MedTrackAnimatedLogo } from '@/components/shared/medtrack-logo';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { useRecentActivity } from '@/hooks/use-dashboard';
 import { doctorsService } from '@/services/doctors.service';
 import { patientsService } from '@/services/patients.service';
+
+const WORKSPACE_TRANSITION_MS = 1650;
+
+interface WorkspaceTransitionState {
+  active: boolean;
+  targetPath: string | null;
+}
+
+let workspaceTransitionState: WorkspaceTransitionState = {
+  active: false,
+  targetPath: null,
+};
+let workspaceTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+const workspaceTransitionListeners = new Set<() => void>();
+
+function emitWorkspaceTransition() {
+  workspaceTransitionListeners.forEach((listener) => listener());
+}
+
+function subscribeWorkspaceTransition(listener: () => void) {
+  workspaceTransitionListeners.add(listener);
+  return () => {
+    workspaceTransitionListeners.delete(listener);
+  };
+}
+
+function getWorkspaceTransitionSnapshot() {
+  return workspaceTransitionState;
+}
+
+function startWorkspaceTransition(targetPath: string) {
+  if (workspaceTransitionTimer) {
+    clearTimeout(workspaceTransitionTimer);
+  }
+  workspaceTransitionState = {
+    active: true,
+    targetPath,
+  };
+  emitWorkspaceTransition();
+
+  workspaceTransitionTimer = setTimeout(() => {
+    workspaceTransitionState = {
+      active: false,
+      targetPath: null,
+    };
+    workspaceTransitionTimer = null;
+    emitWorkspaceTransition();
+  }, WORKSPACE_TRANSITION_MS);
+}
 
 export interface BreadcrumbItem {
   label: string;
@@ -56,6 +106,7 @@ interface AppShellProps {
   headerActions?: React.ReactNode;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
+  disableScroll?: boolean;
 }
 
 const PRIMARY_NAV_ITEMS = [
@@ -123,6 +174,7 @@ export function AppShell({
   headerActions,
   searchValue,
   onSearchChange,
+  disableScroll = false,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -171,6 +223,34 @@ export function AppShell({
   // Quick-add chooser state and full-page navigation helper
   const [quickAddMenuOpen, setQuickAddMenuOpen] = React.useState(false);
 
+  const transitionSnapshot = React.useSyncExternalStore(
+    subscribeWorkspaceTransition,
+    getWorkspaceTransitionSnapshot,
+    getWorkspaceTransitionSnapshot
+  );
+
+  const activeNavPathname = transitionSnapshot.targetPath ?? pathname;
+
+  const handleSidebarNavClick = React.useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0
+      ) {
+        return;
+      }
+      e.preventDefault();
+      startWorkspaceTransition(href);
+      if (pathname !== href) {
+        router.push(href);
+      }
+    },
+    [pathname, router]
+  );
+
   const navigateToCreate = React.useCallback(
     (targetPath: '/doctors/new' | '/patients/new') => {
       setQuickAddMenuOpen(false);
@@ -180,6 +260,7 @@ export function AppShell({
         pathname !== '/patients/new'
           ? pathname
           : '/dashboard';
+      startWorkspaceTransition(targetPath);
       router.push(`${targetPath}?returnTo=${encodeURIComponent(returnPath)}`);
     },
     [pathname, router]
@@ -302,12 +383,27 @@ export function AppShell({
     );
   };
 
+  const isNonScrollPage =
+    disableScroll ||
+    pathname === '/doctors/new' ||
+    pathname === '/patients/new';
+
   return (
-    <div className="min-h-screen bg-[#F4F5F7] text-[#0F172A]">
-      <div className="mx-auto flex min-h-screen max-w-[1600px] md:h-screen md:overflow-hidden">
+    <div
+      className={`${
+        isNonScrollPage ? 'h-screen overflow-hidden' : 'min-h-screen'
+      } bg-[#F4F5F7] text-[#0F172A]`}
+    >
+      <div
+        className={`mx-auto flex max-w-[1600px] ${
+          isNonScrollPage
+            ? 'h-screen overflow-hidden'
+            : 'min-h-screen md:h-screen md:overflow-hidden'
+        }`}
+      >
         {/* Desktop Collapsible Sidebar */}
         <aside
-          className={`hidden md:flex md:h-full md:overflow-y-auto flex-col justify-between border-r border-[#E5E7EB] bg-[#F8F9FA] transition-all duration-200 shrink-0 ${
+          className={`hidden md:flex md:h-full md:overflow-y-auto no-scrollbar flex-col justify-between border-r border-[#E5E7EB] bg-[#F8F9FA] transition-all duration-200 shrink-0 ${
             collapsed ? 'w-[84px]' : 'w-[256px]'
           }`}
         >
@@ -346,16 +442,17 @@ export function AppShell({
               {PRIMARY_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  pathname === item.href ||
+                  activeNavPathname === item.href ||
                   (item.href !== '/dashboard' &&
-                    pathname.startsWith(item.href));
+                    activeNavPathname.startsWith(item.href));
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={(e) => handleSidebarNavClick(e, item.href)}
                     title={collapsed ? item.label : undefined}
-                    className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
+                    className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.98] whitespace-nowrap ${
                       isActive
                         ? 'bg-[#1E2022] text-white shadow-sm'
                         : 'text-[#64748B] hover:bg-white hover:text-[#0F172A]'
@@ -374,14 +471,16 @@ export function AppShell({
               {SECONDARY_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive =
-                  pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  activeNavPathname === item.href ||
+                  activeNavPathname.startsWith(`${item.href}/`);
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={(e) => handleSidebarNavClick(e, item.href)}
                     title={collapsed ? item.label : undefined}
-                    className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
+                    className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.98] whitespace-nowrap ${
                       isActive
                         ? 'bg-[#1E2022] text-white shadow-sm'
                         : 'text-[#64748B] hover:bg-white hover:text-[#0F172A]'
@@ -439,7 +538,37 @@ export function AppShell({
         </aside>
 
         {/* Main Workspace Container */}
-        <div className="flex min-w-0 flex-1 flex-col bg-white md:h-[calc(100vh-1rem)] md:overflow-y-auto md:rounded-l-[28px] md:my-2 md:mr-2 md:border md:border-[#E5E7EB] md:shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
+        <div
+          className={`relative flex min-w-0 flex-1 flex-col bg-white md:h-[calc(100vh-1rem)] md:rounded-l-[28px] md:my-2 md:mr-2 md:border md:border-[#E5E7EB] md:shadow-[0_8px_24px_rgba(15,23,42,0.04)] no-scrollbar ${
+            isNonScrollPage || transitionSnapshot.active
+              ? 'h-full overflow-hidden'
+              : 'md:overflow-y-auto'
+          }`}
+        >
+          {/* Right-Frame Workspace Transition Overlay (Left Sidebar stays untouched) */}
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label="Loading workspace"
+            aria-hidden={!transitionSnapshot.active}
+            className={`absolute inset-0 z-40 flex items-center justify-center bg-white md:rounded-l-[28px] transition-[opacity,visibility] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              transitionSnapshot.active
+                ? 'visible opacity-100'
+                : 'invisible pointer-events-none opacity-0'
+            }`}
+          >
+            <div
+              className={`flex items-center justify-center select-none transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                transitionSnapshot.active ? 'scale-100' : 'scale-95'
+              }`}
+            >
+              <MedTrackAnimatedLogo
+                className="h-16 w-16 rounded-2xl bg-[#1E2022] opacity-50 shadow-[0_14px_34px_rgba(15,23,42,0.14)]"
+                iconClassName="h-8 w-8"
+                strokeWidth={2.2}
+              />
+            </div>
+          </div>
           {/* Top Navigation Bar */}
           <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#E5E7EB] bg-white/95 px-4 py-3.5 backdrop-blur-md md:px-7">
             <div className="flex items-center gap-3 min-w-0">
@@ -790,7 +919,13 @@ export function AppShell({
           </header>
 
           {/* Main Content Area */}
-          <main className="flex-1 px-4 py-5 pb-24 md:px-7 md:py-6 md:pb-8 space-y-5">
+          <main
+            className={
+              isNonScrollPage
+                ? 'flex flex-1 min-h-0 flex-col overflow-hidden no-scrollbar px-4 py-3 md:px-6 md:py-4'
+                : 'flex-1 px-4 py-5 pb-24 md:px-7 md:py-6 md:pb-8 space-y-5 no-scrollbar'
+            }
+          >
             {children}
           </main>
         </div>

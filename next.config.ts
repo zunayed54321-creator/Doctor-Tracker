@@ -12,8 +12,10 @@ export default function nextConfig(phase: string): NextConfig {
     },
     experimental: {
       optimizePackageImports: ['lucide-react', 'recharts', 'motion'],
-      serverMinification: false,
-      webpackMemoryOptimizations: true,
+      webpackBuildWorker: true,
+      parallelServerCompiles: true,
+      parallelServerBuildTraces: true,
+      cpus: 2,
     },
     eslint: {
       ignoreDuringBuilds: true,
@@ -59,9 +61,22 @@ export default function nextConfig(phase: string): NextConfig {
         '**/node_modules/next/dist/compiled/terser/**',
         '**/node_modules/next/dist/compiled/acorn/**',
         '**/node_modules/next/dist/compiled/@vercel/nft/**',
+        '**/node_modules/next/dist/compiled/amphtml-validator/**',
         '**/node_modules/next/dist/compiled/next-server/**/*.dev.js',
         '**/node_modules/next/dist/compiled/next-server/*experimental*',
         '**/node_modules/next/dist/compiled/next-server/*turbo*',
+        '**/node_modules/next/dist/export/**',
+        '**/node_modules/next/dist/build/webpack-config.js',
+        '**/node_modules/next/dist/build/webpack-build/**',
+        '**/node_modules/next/dist/build/turbopack-build/**',
+        '**/node_modules/next/dist/server/lib/router-utils/setup-dev-bundler.js',
+        '**/node_modules/next/dist/server/dev/hot-reloader-webpack.js',
+        '**/node_modules/next/dist/server/dev/hot-reloader-turbopack.js',
+        '**/node_modules/next/dist/server/dev/on-demand-entry-handler.js',
+        '**/node_modules/next/dist/server/dev/turbopack-utils.js',
+        '**/node_modules/next/dist/server/dev/static-paths-worker.js',
+        '**/node_modules/react/**/*.development.js',
+        '**/node_modules/react-dom/**/*.development.js',
         '**/*.d.ts',
         '**/*.map',
       ],
@@ -69,8 +84,9 @@ export default function nextConfig(phase: string): NextConfig {
     ...(phase === PHASE_DEVELOPMENT_SERVER
       ? {
           webpack: (config) => {
+            config.devtool = false;
             if (config.output) {
-              config.output.chunkLoadTimeout = 180000;
+              config.output.chunkLoadTimeout = 300000;
             }
             // HMR is disabled in AI Studio via DISABLE_HMR env var.
             // Do not modify—file watching is disabled to prevent flickering during agent edits.

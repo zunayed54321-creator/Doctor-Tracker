@@ -20,6 +20,7 @@ function NewDoctorContent() {
   return (
     <AppShell
       title="Add New Doctor"
+      disableScroll
       breadcrumbs={[
         { label: 'MedTrack Admin', href: '/dashboard' },
         { label: 'Doctors', href: '/doctors' },
@@ -37,24 +38,24 @@ function NewDoctorContent() {
         </Button>
       }
     >
-      <div className="mx-auto w-full max-w-3xl">
-        <Card>
-          <CardHeader className="border-b border-[#E5E7EB] bg-[#F8F9FA]/70">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1E2022] text-white">
-                <Stethoscope className="h-5 w-5" />
+      <div className="w-full overflow-hidden">
+        <Card className="w-full overflow-hidden">
+          <CardHeader className="border-b border-[#E5E7EB] bg-[#F8F9FA]/70 px-5 py-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1E2022] text-white">
+                <Stethoscope className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <CardTitle className="text-lg">
+                <CardTitle className="text-base">
                   Doctor Onboarding Details
                 </CardTitle>
-                <p className="mt-1 text-xs text-[#64748B]">
+                <p className="mt-0.5 text-xs text-[#64748B] truncate">
                   Register a specialist to the clinical directory. Once confirmed, the physician will appear immediately in the Doctors list.
                 </p>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="px-5 py-3.5">
             <DoctorForm
               mode="page"
               onCancel={() => router.push(returnPath)}
@@ -73,14 +74,15 @@ export default function NewDoctorPage() {
       fallback={
         <AppShell
           title="Add New Doctor"
+          disableScroll
           breadcrumbs={[
             { label: 'MedTrack Admin', href: '/dashboard' },
             { label: 'Doctors', href: '/doctors' },
             { label: 'Add Doctor' },
           ]}
         >
-          <div className="mx-auto w-full max-w-3xl">
-            <Card className="p-8 text-center text-sm text-[#64748B]">
+          <div className="w-full">
+            <Card className="p-6 text-center text-sm text-[#64748B]">
               Loading doctor registration form...
             </Card>
           </div>
